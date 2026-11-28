@@ -37,7 +37,7 @@ from ..base import (
     RateLimitError,
 )
 from ..token_vault import TokenVault
-from .connector import WhatsAppConnector
+from .connector import PlaywrightWhatsAppTransport, WhatsAppConnector
 
 
 @asynccontextmanager
@@ -52,10 +52,16 @@ _vault: TokenVault | None = None
 _connector: WhatsAppConnector | None = None
 
 
+def _data_dir() -> Path:
+    """Resolve the shared data dir, accepting the historical VIORUS_ spelling."""
+    raw = os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR", "vioris_data")
+    return Path(raw)
+
+
 def get_vault() -> TokenVault:
     global _vault
     if _vault is None:
-        base = Path(os.getenv("VIORUS_DATA_DIR", "vioris_data"))
+        base = _data_dir()
         _vault = TokenVault(base / "tokens.db", key_file=base / "token.key")
     return _vault
 
@@ -63,7 +69,9 @@ def get_vault() -> TokenVault:
 def get_connector() -> WhatsAppConnector:
     global _connector
     if _connector is None:
-        _connector = WhatsAppConnector(get_vault())
+        _connector = WhatsAppConnector(
+            get_vault(), transport=PlaywrightWhatsAppTransport()
+        )
     return _connector
 
 
@@ -71,8 +79,7 @@ def get_approval_store():
     """Open the task-runner's approval ledger (shared DB, same data dir)."""
     from services.task_runner.app.approvals import ApprovalStore
 
-    base = Path(os.getenv("VIORUS_DATA_DIR", "vioris_data"))
-    return ApprovalStore(base / "task_runner.db")
+    return ApprovalStore(_data_dir() / "task_runner.db")
 
 
 def _approval_verifier(task_id: str | None, step_id: str | None, idempotency_key: str) -> Callable[[], bool]:

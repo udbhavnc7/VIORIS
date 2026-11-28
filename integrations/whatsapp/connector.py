@@ -33,10 +33,15 @@ dead sessions are explicit and loud.
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Protocol
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Iterator, Protocol
 
 from integrations.base import (
     AbstractConnector,
@@ -370,32 +375,234 @@ class WhatsAppConnector(AbstractConnector):
 class PlaywrightWhatsAppTransport:
     """Real browser-session transport driving WhatsApp Web via Playwright.
 
-    Kept lazy so the connector imports with zero deps; the production path
-    manages a persistent Chromium profile so the session survives restarts.
+    Uses a persistent Chromium profile so a scanned QR session survives
+    restarts. ``link()`` opens a visible browser and returns immediately so a
+    QR scan never blocks the HTTP caller; ``is_linked()`` polls that same page
+    and closes it once the chat list appears. Every other operation opens and
+    closes its own headless context, and refuses while a link is in progress.
+
+    Playwright is imported lazily; a missing browser is reported honestly
+    instead of pretending a message was read or delivered. ``page_factory`` is
+    an injection seam for tests.
     """
 
-    def __init__(self, *, channel: str = "chromium", user_data_dir: str | None = None) -> None:
-        import playwright  # noqa: F401 - eager import fails in test env w/o install
+    SESSION_REF = "whatsapp-web"
+    URL = "https://web.whatsapp.com"
+    CHAT_LIST = '[data-testid="chat-list"]'
+    CHAT_ROW = '[data-testid="chat-list"] [role="listitem"]'
+    ROW_TITLE = '[data-testid="conversation-list-item-title"], .title'
+    ROW_PREVIEW = '[data-testid="conversation-list-item-preview"], .message-preview'
+    SEARCH = '[data-testid="chat-list-search"], [aria-label="Search input textbox"]'
+    HEADER = '[data-testid="conversation-info-header-chat-title"]'
+    COMPOSER = '[data-testid="conversation-compose-box-input"], div[contenteditable="true"]'
+    OUTGOING = ".message-out"
+
+    def __init__(
+        self,
+        *,
+        channel: str = "chromium",
+        user_data_dir: str | None = None,
+        timeout_ms: int = 30_000,
+        link_timeout_ms: int = 180_000,
+        page_factory: Any | None = None,
+    ) -> None:
         self._channel = channel
-        self._user_data_dir = user_data_dir
+        self._timeout_ms = timeout_ms
+        self._link_timeout_ms = link_timeout_ms
+        self._page_factory = page_factory
+        self._pw: Any | None = None
+        self._link_context: Any | None = None
+        self._link_page: Any | None = None
+        base = os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR", "vioris_data")
+        self._user_data_dir = user_data_dir or str(Path(base) / "whatsapp_profile")
+
+    @contextmanager
+    def _page(self, *, headless: bool) -> Iterator[Any]:
+        if self._link_context is not None or self._link_page is not None:
+            raise ConnectorError(
+                "WhatsApp link is in progress; call /link/complete before reading or sending"
+            )
+        if self._page_factory is not None:
+            yield self._page_factory(headless=headless)
+            return
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:
+            raise ConnectorError(
+                "playwright is not installed; run `pip install playwright` then "
+                "`python -m playwright install chromium`"
+            ) from exc
+        with sync_playwright() as pw:
+            launch: dict = {"headless": headless}
+            if self._channel and self._channel != "chromium":
+                launch["channel"] = self._channel
+            context = pw.chromium.launch_persistent_context(self._user_data_dir, **launch)
+            page = context.pages[0] if context.pages else context.new_page()
+            try:
+                yield page
+            finally:
+                context.close()
+
+    def _goto(self, page: Any) -> None:
+        page.goto(self.URL, wait_until="domcontentloaded", timeout=self._timeout_ms)
+
+    def _logged_in(self, page: Any, timeout_ms: int) -> bool:
+        try:
+            page.wait_for_selector(self.CHAT_LIST, timeout=timeout_ms)
+            return True
+        except Exception:  # noqa: BLE001 - browser/profile failures fail closed
+            return False
+
+    @staticmethod
+    def _first_text(locator: Any) -> str:
+        try:
+            value = locator.first.text_content(timeout=2_000)
+        except Exception:  # noqa: BLE001
+            return ""
+        return " ".join(str(value or "").split())
+
+    def _open_chat(self, page: Any, name: str) -> str:
+        search = page.locator(self.SEARCH).first
+        search.fill(name)
+        page.wait_for_timeout(600)
+        results = page.locator(self.CHAT_ROW)
+        count = results.count()
+        if count == 0:
+            raise ConnectorError(f"no WhatsApp chat matched {name!r}")
+        if count > 1:
+            raise ConnectorError(f"ambiguous WhatsApp recipient {name!r}; clarify which chat")
+        results.nth(0).click()
+        identity = self._first_text(page.locator(self.HEADER))
+        if not identity:
+            raise ConnectorError("could not resolve the canonical WhatsApp identity")
+        return identity
+
+    def _close_link(self) -> None:
+        """Release the visible browser used for QR linking, if any."""
+        if self._link_context is not None:
+            try:
+                self._link_context.close()
+            finally:
+                self._link_context = None
+        if self._pw is not None:
+            try:
+                self._pw.stop()
+            finally:
+                self._pw = None
+        self._link_page = None
 
     def link(self) -> dict:
-        raise ConnectorError(
-            "playwright transport requires provisioning a persistent profile and "
-            "a QR-link flow; use MockWhatsAppSession in tests"
-        )
+        """Open WhatsApp Web in a visible browser and return a polling handle.
+
+        The HTTP caller does not wait for the QR scan: the user scans in the
+        browser window, then calls `/link/complete`, which invokes `is_linked()`
+        on this same page.
+        """
+        if self._link_page is not None:
+            return {
+                "session_ref": self.SESSION_REF,
+                "linked": False,
+                "provider": "whatsapp-web",
+                "status": "awaiting_qr",
+            }
+        if self._page_factory is not None:
+            self._link_page = self._page_factory(headless=False)
+            self._goto(self._link_page)
+        else:
+            try:
+                from playwright.sync_api import sync_playwright
+            except ImportError as exc:
+                raise ConnectorError(
+                    "playwright is not installed; run `pip install playwright` then "
+                    "`python -m playwright install chromium`"
+                ) from exc
+            self._pw = sync_playwright().start()
+            launch: dict = {"headless": False}
+            if self._channel and self._channel != "chromium":
+                launch["channel"] = self._channel
+            self._link_context = self._pw.chromium.launch_persistent_context(
+                self._user_data_dir, **launch
+            )
+            self._link_page = (
+                self._link_context.pages[0]
+                if self._link_context.pages
+                else self._link_context.new_page()
+            )
+            self._goto(self._link_page)
+        return {
+            "session_ref": self.SESSION_REF,
+            "linked": False,
+            "provider": "whatsapp-web",
+            "status": "awaiting_qr",
+        }
 
     def is_linked(self, session_ref: str) -> bool:
-        raise ConnectorError("link status check requires an active playwright session")
+        if self._link_page is not None:
+            linked = self._logged_in(self._link_page, min(self._timeout_ms, 8_000))
+            if linked:
+                self._close_link()
+            return linked
+        with self._page(headless=True) as page:
+            self._goto(page)
+            return self._logged_in(page, min(self._timeout_ms, 15_000))
 
-    def fetch_recent(self, session_ref, *, hours, max_messages) -> list[RawMessage]:
-        raise ConnectorError("fetch_recent requires an active playwright session")
+    def fetch_recent(
+        self, session_ref: str, *, hours: int, max_messages: int
+    ) -> list[RawMessage]:
+        with self._page(headless=True) as page:
+            self._goto(page)
+            if not self._logged_in(page, min(self._timeout_ms, 15_000)):
+                raise ConnectorError("WhatsApp Web session is not linked; re-link required")
+            rows = page.locator(self.CHAT_ROW)
+            total = min(rows.count(), max_messages)
+            messages: list[RawMessage] = []
+            for index in range(total):
+                row = rows.nth(index)
+                sender = self._first_text(row.locator(self.ROW_TITLE))
+                text = self._first_text(row.locator(self.ROW_PREVIEW))
+                if not sender or not text:
+                    messages.append(
+                        RawMessage(
+                            message_id=f"wa_{index}",
+                            sender=sender or "unknown",
+                            text="",
+                            inaccessible_reason="provider view did not expose message text",
+                        )
+                    )
+                    continue
+                messages.append(
+                    RawMessage(
+                        message_id=f"wa_{index}_{abs(hash(text)) % 1_000_000}",
+                        sender=sender,
+                        text=text,
+                        timestamp=datetime.now(UTC) - timedelta(minutes=index),
+                    )
+                )
+            return messages
 
-    def resolve_recipient(self, session_ref, recipient) -> str:
-        raise ConnectorError("recipient resolution requires an active playwright session")
+    def resolve_recipient(self, session_ref: str, recipient: str) -> str:
+        with self._page(headless=True) as page:
+            self._goto(page)
+            if not self._logged_in(page, min(self._timeout_ms, 15_000)):
+                raise ConnectorError("WhatsApp Web session is not linked; re-link required")
+            return self._open_chat(page, recipient)
 
-    def send_message(self, session_ref, recipient_identity, content) -> str:
-        raise ConnectorError("send_message requires an active playwright session")
+    def send_message(self, session_ref: str, recipient_identity: str, content: str) -> str:
+        with self._page(headless=True) as page:
+            self._goto(page)
+            if not self._logged_in(page, min(self._timeout_ms, 15_000)):
+                raise ConnectorError("WhatsApp Web session is not linked; re-link required")
+            self._open_chat(page, recipient_identity)
+            composer = page.locator(self.COMPOSER).first
+            composer.fill(content)
+            composer.press("Enter")
+            page.wait_for_timeout(600)
+            if page.locator(self.OUTGOING).count() == 0:
+                raise ConnectorError("message was not observed as sent; check WhatsApp Web")
+        return f"wa_sent_{int(time.time() * 1000)}"
 
-    def unlink(self, session_ref) -> None:
-        raise ConnectorError("unlink requires an active playwright session")
+    def unlink(self, session_ref: str) -> None:
+        self._close_link()
+        profile = Path(self._user_data_dir)
+        if profile.exists():
+            shutil.rmtree(profile)

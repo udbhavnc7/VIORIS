@@ -283,6 +283,11 @@ def main() -> int:
         action="store_true",
         help="start the real Gmail connector on 8445 (requires OAuth client credentials)",
     )
+    parser.add_argument(
+        "--whatsapp",
+        action="store_true",
+        help="start the real WhatsApp Web connector on 8446 (requires Playwright + a QR link)",
+    )
     parser.add_argument("--no-build", action="store_true", help="use the existing UI build as-is")
     parser.add_argument("--open", action="store_true", help="open the interface in a browser")
     parser.add_argument("--gateway-port", type=int, default=8420)
@@ -341,6 +346,12 @@ def main() -> int:
         env["VIORUS_GMAIL_URL"] = "http://127.0.0.1:8445"
         env["VIORIS_GMAIL_LIVE"] = "1"
 
+    if args.whatsapp:
+        # Override the demo URL: WhatsApp now talks to its real browser-session
+        # connector. Linking is user-driven (QR scan); reads stay Observe-tier.
+        env["VIORUS_WHATSAPP_URL"] = "http://127.0.0.1:8446"
+        env["VIORIS_WHATSAPP_LIVE"] = "1"
+
     if not args.no_ui:
         if not build_ui(env, force=not args.no_build):
             print("Could not build the interface. Fix the error above and try again.")
@@ -359,6 +370,17 @@ def main() -> int:
         services.append(
             Service(
                 "gmail", "Gmail connector", 8445, "integrations.gmail.api:app", "/health", "green"
+            )
+        )
+    if args.whatsapp:
+        services.append(
+            Service(
+                "whatsapp",
+                "WhatsApp connector",
+                8446,
+                "integrations.whatsapp.api:app",
+                "/health",
+                "green",
             )
         )
     if not args.no_agent:
@@ -463,6 +485,14 @@ def main() -> int:
             print(
                 "    Gmail       "
                 + color("green", "live connector on 8445 (read-only unless write scopes are opted in)")
+            )
+        if args.whatsapp:
+            print(
+                "    WhatsApp    "
+                + color(
+                    "green",
+                    "live connector on 8446 (Observe reads; sends need an approved ledger entry)",
+                )
             )
         print(color("dim", "\n  Press Ctrl+C to stop everything.\n"))
 

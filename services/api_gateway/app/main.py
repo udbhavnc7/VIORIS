@@ -76,6 +76,9 @@ KNOWLEDGE_URL = os.getenv("VIORIS_KNOWLEDGE_URL") or os.getenv(
 GMAIL_CONNECTOR_URL = os.getenv("VIORUS_GMAIL_URL") or os.getenv(
     "VIORIS_GMAIL_URL", "http://127.0.0.1:8445"
 )
+WHATSAPP_CONNECTOR_URL = os.getenv("VIORUS_WHATSAPP_URL") or os.getenv(
+    "VIORIS_WHATSAPP_URL", "http://127.0.0.1:8446"
+)
 GATEWAY_HOST = os.getenv("VIORIS_API_HOST", "0.0.0.0")
 GATEWAY_PORT = int(os.getenv("VIORIS_API_PORT", "8420"))
 
@@ -2021,6 +2024,123 @@ async def v1_gmail_disconnect(
     }
 
 
+# ─── WhatsApp connector (real browser session, read-only by default) ────────
+
+
+class WhatsAppLinkStart(BaseModel):
+    session_name: str = "whatsapp-web"
+
+
+class WhatsAppLinkComplete(BaseModel):
+    session_ref: str
+
+
+class WhatsAppSend(BaseModel):
+    session_ref: str | None = None
+    recipient: str
+    content: str
+    channel: str = "whatsapp"
+    #: A send is only possible with an approved ledger record for these keys.
+    idempotency_key: str
+    task_id: str | None = None
+    step_id: str | None = None
+
+
+async def _whatsapp_request(
+    method: str,
+    path: str,
+    *,
+    params: dict | None = None,
+    body: dict | None = None,
+) -> dict:
+    """Proxy to the local WhatsApp connector. Reads stay Observe-tier; sends
+    still require the connector's approval-ledger check — the gateway never
+    bypasses it."""
+    url = f"{WHATSAPP_CONNECTOR_URL.rstrip('/')}{path}"
+    try:
+        resp = await _client().request(method, url, params=params, json=body, timeout=30.0)
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=503, detail=f"WhatsApp connector unreachable: {exc}") from exc
+    try:
+        payload = resp.json()
+    except Exception:  # noqa: BLE001
+        payload = {"detail": resp.text}
+    if resp.status_code >= 400:
+        detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
+        raise HTTPException(status_code=resp.status_code, detail=detail)
+    return payload
+
+
+@app.post("/v1/whatsapp/link/start")
+async def v1_whatsapp_link_start(
+    req: WhatsAppLinkStart, device: Device = Depends(_require_device)
+) -> dict:
+    """Open the QR-link flow. Returns a handle; call /link/complete after the
+    user scans the code in the browser window."""
+    return {
+        "device": device.device_id,
+        **await _whatsapp_request("POST", "/link/start", body={"session_name": req.session_name}),
+    }
+
+
+@app.post("/v1/whatsapp/link/complete")
+async def v1_whatsapp_link_complete(
+    req: WhatsAppLinkComplete, device: Device = Depends(_require_device)
+) -> dict:
+    """Persist the encrypted session reference after a user scans/pairs."""
+    return {
+        "device": device.device_id,
+        "result": await _whatsapp_request(
+            "POST", "/link/complete", params={"session_ref": req.session_ref}
+        ),
+    }
+
+
+@app.get("/v1/whatsapp/sessions")
+async def v1_whatsapp_sessions(device: Device = Depends(_require_device)) -> dict:
+    sessions = await _whatsapp_request("GET", "/sessions")
+    return {"device": device.device_id, "sessions": sessions}
+
+
+@app.get("/v1/whatsapp/digest")
+async def v1_whatsapp_digest(
+    hours: int = Query(default=24, ge=1, le=168),
+    max_messages: int = Query(default=40, ge=1, le=100),
+    session_ref: str | None = None,
+    device: Device = Depends(_require_device),
+) -> dict:
+    params: dict = {"hours": hours, "max_messages": max_messages}
+    if session_ref:
+        params["session_ref"] = session_ref
+    return {
+        "device": device.device_id,
+        "digest": await _whatsapp_request("GET", "/digest", params=params),
+    }
+
+
+@app.post("/v1/whatsapp/send")
+async def v1_whatsapp_send(
+    req: WhatsAppSend, device: Device = Depends(_require_device)
+) -> dict:
+    """Execute-tier send. The connector re-checks the approval ledger before
+    anything is transmitted; this endpoint only forwards the caller's keys."""
+    body = req.model_dump(exclude_none=True)
+    return {
+        "device": device.device_id,
+        "result": await _whatsapp_request("POST", "/send", body=body),
+    }
+
+
+@app.post("/v1/whatsapp/unlink/{session_ref}")
+async def v1_whatsapp_unlink(
+    session_ref: str, device: Device = Depends(_require_device)
+) -> dict:
+    return {
+        "device": device.device_id,
+        "result": await _whatsapp_request("POST", f"/unlink/{session_ref}"),
+    }
+
+
 # ─── connections: honest status of every integration ────────────────────────
 
 
@@ -2072,7 +2192,11 @@ async def v1_connections(device: Device = Depends(_require_device)) -> dict:
     local_only = {"computer", "browser", "documents", "knowledge"}
     # A locally started real connector is not demo data, even while the other
     # sample connectors are switched on.
-    live_local = {"gmail"} if os.getenv("VIORIS_GMAIL_LIVE") == "1" else set()
+    live_local = set()
+    if os.getenv("VIORIS_GMAIL_LIVE") == "1":
+        live_local.add("gmail")
+    if os.getenv("VIORIS_WHATSAPP_LIVE") == "1":
+        live_local.add("whatsapp")
 
     async def probe_entry(key: str, env: str) -> tuple[bool, str]:
         base = os.getenv(env)
