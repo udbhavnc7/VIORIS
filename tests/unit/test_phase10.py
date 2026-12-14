@@ -1,14 +1,13 @@
 """Tests for Phase 10 — Contacts, Email, Browser."""
 
-import json
 import os
 import tempfile
 
 import pytest
+
+from packages.shared.browser import BrowserAction, BrowserManager, BrowserResult, BrowserSession
 from packages.shared.contacts import Contact, ContactBook, ContactResolver
 from packages.shared.email_connector import DraftEmail, EmailMessage, GmailConnector
-from packages.shared.browser import BrowserAction, BrowserManager, BrowserResult, BrowserSession
-
 
 # --- Contact Tests ---
 

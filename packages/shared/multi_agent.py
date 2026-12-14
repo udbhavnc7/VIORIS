@@ -3,9 +3,10 @@
 import asyncio
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
 
 
 class AgentRole(Enum):
@@ -34,9 +35,9 @@ class AgentTask:
     params: dict[str, Any] = field(default_factory=dict)
     status: AgentStatus = AgentStatus.IDLE
     result: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     created_at: float = field(default_factory=time.time)
-    completed_at: Optional[float] = None
+    completed_at: float | None = None
     timeout: int = 300
 
     def to_dict(self) -> dict:
@@ -76,7 +77,7 @@ class AgentResult:
 class SubAgent:
     """A specialized sub-agent that handles one domain."""
 
-    def __init__(self, role: AgentRole, handler: Optional[Callable] = None):
+    def __init__(self, role: AgentRole, handler: Callable | None = None):
         self.role = role
         self.handler = handler
         self.status = AgentStatus.IDLE
@@ -134,13 +135,13 @@ class AgentOrchestrator:
         self._task_history: list[AgentResult] = []
         self._pending_tasks: dict[str, AgentTask] = {}
 
-    def register_agent(self, role: AgentRole, handler: Optional[Callable] = None):
+    def register_agent(self, role: AgentRole, handler: Callable | None = None):
         self._agents[role] = SubAgent(role=role, handler=handler)
 
-    def get_agent(self, role: AgentRole) -> Optional[SubAgent]:
+    def get_agent(self, role: AgentRole) -> SubAgent | None:
         return self._agents.get(role)
 
-    def create_task(self, role: AgentRole, description: str, params: Optional[dict] = None) -> AgentTask:
+    def create_task(self, role: AgentRole, description: str, params: dict | None = None) -> AgentTask:
         task_id = str(uuid.uuid4())[:12]
         task = AgentTask(
             task_id=task_id,

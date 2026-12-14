@@ -629,5 +629,5 @@ def _create_routine(args: dict, *, routine_store=None) -> dict:
 def _parse(resp: httpx.Response) -> dict:
     try:
         return resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return {"raw": resp.text[:500]}

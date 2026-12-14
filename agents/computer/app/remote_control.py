@@ -224,6 +224,7 @@ def _run_powershell(script: str) -> None:
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     if result.returncode != 0:
         raise InputBackendError(f"input backend failed: {result.stderr.strip()[:200]}")

@@ -1,28 +1,20 @@
 """Tests for Phase 13 (Flutter UI), Phase 14 (Remote Access), Phase 15 (Learning)."""
 
-import asyncio
-import json
 import os
 import tempfile
 
 import pytest
+
 from mobile.flutter.ui_models import (
     ApprovalCardModel,
-    CallScreenModel,
     CallScreenMode,
+    CallScreenModel,
     ContactModel,
     DashboardStats,
     HistoryItem,
     ScreenType,
     SettingsModel,
     UIEvent,
-)
-from packages.shared.remote_access import (
-    PhoneControlCenter,
-    RemoteCommand,
-    RemoteRequest,
-    RemoteResponse,
-    TailscaleBridge,
 )
 from packages.shared.learning import (
     AdaptiveResponder,
@@ -31,7 +23,13 @@ from packages.shared.learning import (
     PreferenceStore,
     UserPreference,
 )
-
+from packages.shared.remote_access import (
+    PhoneControlCenter,
+    RemoteCommand,
+    RemoteRequest,
+    RemoteResponse,
+    TailscaleBridge,
+)
 
 # --- Phase 13: Flutter UI Tests ---
 

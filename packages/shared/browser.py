@@ -1,8 +1,7 @@
 """Browser Automation — Playwright wrapper for web tasks."""
 
-import asyncio
-from dataclasses import dataclass, field
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -144,7 +143,7 @@ class BrowserManager:
         if session:
             await session.stop()
 
-    def get_session(self, session_id: str) -> Optional[BrowserSession]:
+    def get_session(self, session_id: str) -> BrowserSession | None:
         return self._sessions.get(session_id)
 
     async def close_all(self):

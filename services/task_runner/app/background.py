@@ -20,9 +20,10 @@ import logging
 import os
 import threading
 import time
-from typing import Callable
+from collections.abc import Callable
 
-from packages.shared.infrastructure import TaskQueue, TaskStatus as QueueStatus
+from packages.shared.infrastructure import TaskQueue
+from packages.shared.infrastructure import TaskStatus as QueueStatus
 from packages.shared.schemas import TaskStatus
 
 logger = logging.getLogger(__name__)

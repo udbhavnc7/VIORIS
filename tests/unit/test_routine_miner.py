@@ -1,8 +1,8 @@
 """Tests for the routine miner (Phase 7.4)."""
 
-import pytest
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+
+import pytest
 
 from packages.shared.routine_miner import (
     RoutineMiner,
@@ -186,7 +186,6 @@ class TestMemoryStoreFallback:
         mem_store = MemoryStore(db_path=str(tmp_path / "mem.db"))
         from packages.shared.schemas import MemoryCategory
 
-        now = datetime.now(UTC)
         for i in range(3):
             mem_store.add(
                 MemoryCategory.ROUTINES,

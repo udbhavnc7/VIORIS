@@ -24,8 +24,8 @@ This module wraps the existing MemoryStore, adding:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import datetime
 
 from packages.shared.schemas import Memory, MemoryCategory, MemoryType
 

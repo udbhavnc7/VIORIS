@@ -1,7 +1,7 @@
 """Tests for user-defined proactive call triggers (Phase 8.5, item 10e)."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -40,7 +40,7 @@ class TestValidation:
 class TestTimeTriggers:
     def test_due_within_grace_only(self, store):
         trigger = store.create(kind="time", at="19:00")
-        now = datetime(2026, 9, 17, 19, 5, tzinfo=timezone.utc)
+        now = datetime(2026, 9, 17, 19, 5, tzinfo=UTC)
 
         assert [m.trigger.trigger_id for m in store.due(now=now)] == [trigger.trigger_id]
 
@@ -49,12 +49,12 @@ class TestTimeTriggers:
 
     def test_not_due_before_scheduled_minute(self, store):
         store.create(kind="time", at="19:00")
-        now = datetime(2026, 9, 17, 18, 59, tzinfo=timezone.utc)
+        now = datetime(2026, 9, 17, 18, 59, tzinfo=UTC)
         assert store.due(now=now) == []
 
     def test_one_fire_per_day(self, store):
         trigger = store.create(kind="time", at="19:00")
-        first = datetime(2026, 9, 17, 19, 1, tzinfo=timezone.utc)
+        first = datetime(2026, 9, 17, 19, 1, tzinfo=UTC)
         assert store.due(now=first)
 
         store.mark_fired(trigger.trigger_id, now=first)
@@ -66,7 +66,7 @@ class TestTimeTriggers:
 
     def test_due_is_pure_until_marked(self, store):
         trigger = store.create(kind="time", at="19:00")
-        now = datetime(2026, 9, 17, 19, 1, tzinfo=timezone.utc)
+        now = datetime(2026, 9, 17, 19, 1, tzinfo=UTC)
         assert store.due(now=now)
         assert store.due(now=now)
         assert store.get(trigger.trigger_id).last_fired_at is None

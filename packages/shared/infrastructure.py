@@ -1,16 +1,17 @@
 """Infrastructure — Celery, migrations, Tailscale, LLM fallbacks."""
 
+import hashlib
 import json
 import logging
 import os
 import subprocess
 import time
-import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -32,10 +33,10 @@ class TaskResult:
     task_id: str
     status: TaskStatus
     result: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     retries: int = 0
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-    completed_at: Optional[str] = None
+    completed_at: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -52,7 +53,7 @@ class TaskResult:
 class TaskQueue:
     """Lightweight task queue abstraction wrapping Celery or falling back to in-process."""
 
-    def __init__(self, broker_url: Optional[str] = None, backend_url: Optional[str] = None):
+    def __init__(self, broker_url: str | None = None, backend_url: str | None = None):
         self.broker_url = broker_url or os.getenv("VIORIS_REDIS_URL", "redis://localhost:6379/0")
         self.backend_url = backend_url or self.broker_url
         self._tasks: dict[str, TaskResult] = {}
@@ -79,7 +80,7 @@ class TaskQueue:
                 except Exception as e:
                     self_inner.retry(exc=e, countdown=2 ** self_inner.request.retries)
 
-    def submit(self, task_name: str, *args, task_id: Optional[str] = None, **kwargs) -> TaskResult:
+    def submit(self, task_name: str, *args, task_id: str | None = None, **kwargs) -> TaskResult:
         """Queue one task.
 
         ``task_id`` may be supplied by a caller that already owns a durable id
@@ -114,7 +115,7 @@ class TaskQueue:
 
         return result
 
-    def get_result(self, task_id: str) -> Optional[TaskResult]:
+    def get_result(self, task_id: str) -> TaskResult | None:
         return self._tasks.get(task_id)
 
     def revoke(self, task_id: str) -> bool:
@@ -124,7 +125,7 @@ class TaskQueue:
             return True
         return False
 
-    def list_tasks(self, status: Optional[TaskStatus] = None) -> list[TaskResult]:
+    def list_tasks(self, status: TaskStatus | None = None) -> list[TaskResult]:
         tasks = list(self._tasks.values())
         if status:
             tasks = [t for t in tasks if t.status == status]
@@ -167,7 +168,7 @@ class MigrationRunner:
     `connector` callable instead.
     """
 
-    def __init__(self, db_url: Optional[str] = None, connector: Optional[Callable[[str], None]] = None):
+    def __init__(self, db_url: str | None = None, connector: Callable[[str], None] | None = None):
         self.db_url = db_url or os.getenv("VIORIS_DB_URL", "postgresql://localhost:5432/vioris")
         # Execution is real when a connector is given or the env points at a
         # Postgres; without either, apply()/rollback() keep the in-memory stub
@@ -212,7 +213,7 @@ class MigrationRunner:
             return True
         try:
             self._execute(migration.up_sql)
-        except Exception as exc:  # noqa: BLE001 — don't crash the caller on a bad migration
+        except Exception as exc:
             logger.error("failed to apply migration %s: %s", migration.version, exc)
             return False
         self._applied[migration.version] = migration
@@ -224,7 +225,7 @@ class MigrationRunner:
         if migration.down_sql:
             try:
                 self._execute(migration.down_sql)
-            except Exception as exc:  # noqa: BLE001 — rollback is best-effort
+            except Exception as exc:
                 logger.error("failed to rollback migration %s: %s", migration.version, exc)
         del self._applied[migration.version]
         return True
@@ -237,7 +238,7 @@ class MigrationRunner:
                 applied.append(migration.version)
         return applied
 
-    def current_version(self) -> Optional[str]:
+    def current_version(self) -> str | None:
         if not self._applied:
             return None
         return max(self._applied.keys())
@@ -257,7 +258,7 @@ class TailscalePeer:
 class TailscaleManager:
     """Manages Tailscale mesh network for device-to-device access."""
 
-    def __init__(self, tailscale_path: Optional[str] = None):
+    def __init__(self, tailscale_path: str | None = None):
         self.tailscale_path = tailscale_path or "tailscale"
         self._peers: dict[str, TailscalePeer] = {}
 
@@ -265,7 +266,7 @@ class TailscaleManager:
         try:
             result = subprocess.run(
                 [self.tailscale_path, "status", "--json"],
-                capture_output=True, text=True, timeout=5,
+                capture_output=True, text=True, timeout=5, check=False,
             )
             if result.returncode == 0:
                 data = json.loads(result.stdout)
@@ -290,7 +291,7 @@ class TailscaleManager:
     def get_peers(self) -> list[TailscalePeer]:
         return list(self._peers.values())
 
-    def find_peer(self, hostname: str) -> Optional[TailscalePeer]:
+    def find_peer(self, hostname: str) -> TailscalePeer | None:
         for peer in self._peers.values():
             if peer.hostname == hostname:
                 return peer
@@ -324,7 +325,7 @@ class LLMRouter:
         "gemini": {"api_key_env": "GEMINI_API_KEY", "priority": 3},
     }
 
-    def __init__(self, preferred_provider: Optional[str] = None):
+    def __init__(self, preferred_provider: str | None = None):
         self.preferred_provider = preferred_provider or "ollama"
         self._provider_status: dict[str, bool] = {p: True for p in self.PROVIDERS}
         self._fallback_chain = sorted(self.PROVIDERS.keys(), key=lambda p: self.PROVIDERS[p]["priority"])
@@ -332,7 +333,7 @@ class LLMRouter:
     def set_provider_status(self, provider: str, available: bool):
         self._provider_status[provider] = available
 
-    def select_provider(self, requested: Optional[str] = None) -> str:
+    def select_provider(self, requested: str | None = None) -> str:
         provider = requested or self.preferred_provider
         if self._provider_status.get(provider, False):
             return provider
@@ -342,7 +343,7 @@ class LLMRouter:
                 return fallback
         return "ollama"
 
-    def is_local(self, provider: Optional[str] = None) -> bool:
+    def is_local(self, provider: str | None = None) -> bool:
         return (provider or self.preferred_provider) == "ollama"
 
     def get_config(self, provider: str) -> dict:

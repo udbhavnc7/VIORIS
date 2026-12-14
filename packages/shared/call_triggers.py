@@ -23,10 +23,11 @@ import json
 import os
 import threading
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 #: A time trigger may fire this long after its scheduled minute. The background
 #: loop wakes every 60s; a short grace window prevents a missed minute from
@@ -90,7 +91,7 @@ class CallTrigger:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "CallTrigger":
+    def from_dict(cls, data: dict[str, Any]) -> CallTrigger:
         return cls(
             trigger_id=str(data.get("trigger_id") or uuid.uuid4().hex[:12]),
             kind=str(data.get("kind") or ""),
@@ -157,7 +158,7 @@ class CallTriggerStore:
             if isinstance(item, dict):
                 try:
                     triggers.append(CallTrigger.from_dict(item))
-                except Exception:  # noqa: BLE001 - skip one corrupt row, keep the rest
+                except Exception:
                     continue
         return triggers
 

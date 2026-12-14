@@ -1,14 +1,8 @@
 """Tests for Phase 11 (Smart Home) + Phase 12 (Multi-Agent)."""
 
-import asyncio
-import time
 
 import pytest
-from packages.shared.smart_home import (
-    EntityState,
-    HomeAssistantConnector,
-    ServiceCall,
-)
+
 from packages.shared.multi_agent import (
     AgentOrchestrator,
     AgentResult,
@@ -17,7 +11,11 @@ from packages.shared.multi_agent import (
     AgentTask,
     SubAgent,
 )
-
+from packages.shared.smart_home import (
+    EntityState,
+    HomeAssistantConnector,
+    ServiceCall,
+)
 
 # --- Phase 11: Smart Home Tests ---
 
@@ -64,7 +62,7 @@ class TestHomeAssistantConnector:
 
     def test_connect_with_token(self):
         conn = HomeAssistantConnector(token="test_token")
-        success, msg = conn.connect()
+        success, _ = conn.connect()
         assert success
         assert conn.is_connected()
 
@@ -90,7 +88,7 @@ class TestHomeAssistantConnector:
         conn = HomeAssistantConnector(token="test")
         conn.connect()
         call = ServiceCall(domain="light", service="turn_on", entity_id="light.living", data={"brightness": 200})
-        success, msg = conn.call_service(call)
+        success, _ = conn.call_service(call)
         assert success
         state = conn.get_state("light.living")
         assert state.is_on()
@@ -135,7 +133,7 @@ class TestHomeAssistantConnector:
     def test_call_service_not_connected(self):
         conn = HomeAssistantConnector()
         call = ServiceCall(domain="light", service="turn_on", entity_id="light.living")
-        success, msg = conn.call_service(call)
+        success, _ = conn.call_service(call)
         assert not success
 
     def test_get_light_state(self):
@@ -322,7 +320,7 @@ class TestAgentOrchestrator:
     def test_clear_history(self):
         orch = AgentOrchestrator()
         orch.register_agent(AgentRole.EMAIL)
-        task = orch.create_task(AgentRole.EMAIL, "test")
+        orch.create_task(AgentRole.EMAIL, "test")
         orch.get_history()
         orch.clear_history()
         assert len(orch.get_history()) == 0

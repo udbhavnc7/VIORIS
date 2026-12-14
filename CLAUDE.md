@@ -61,7 +61,7 @@ The **working v1 local preview is complete**: phases 1–10 of `docs/05-roadmap-
 
 Current state, in short:
 
-- 48 statically registered tools across Observe / Prepare / Execute / Critical; the registry is the sole authority on risk.
+- 51 statically registered tools across Observe / Prepare / Execute / Critical; the registry is the sole authority on risk.
 - The loop runs locally: plan → static classification → diff card → approval → execute → verify → hash-chained audit.
 - Demo connectors are the default runtime. Real Gmail is opt-in and read-only by default; Gmail write scopes (`gmail.modify`, `gmail.send`) are requested explicitly and only used by the separate `GmailWriteConnector`.
 - Gmail `react` and `send_reply` are **Execute** tier with approval-ledger verification and idempotent replay. React maps to reversible label changes; reply sends an RFC822 message. In demo mode both refuse honestly instead of claiming delivery.

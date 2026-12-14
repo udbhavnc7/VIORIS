@@ -1,24 +1,18 @@
 """Tests for Phase 9 — Infrastructure (Celery, migrations, Tailscale, LLM fallbacks)."""
 
-import json
 import os
-from datetime import datetime
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
-import pytest
 from packages.shared.infrastructure import (
     LLMResponse,
     LLMRouter,
     Migration,
     MigrationRunner,
+    TailscaleManager,
     TaskQueue,
     TaskResult,
     TaskStatus,
-    TailscaleManager,
-    TailscalePeer,
 )
-
 
 # --- Phase 9.1: Task Queue Tests ---
 

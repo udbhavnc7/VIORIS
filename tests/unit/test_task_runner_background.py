@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from packages.shared.infrastructure import TaskResult, TaskStatus as QueueStatus
+from packages.shared.infrastructure import TaskResult
+from packages.shared.infrastructure import TaskStatus as QueueStatus
 from packages.shared.permission_engine import (
     PermissionEngine,
     register_phase1_tools,
@@ -23,7 +24,7 @@ from services.task_runner.app.manager import TaskManager
 
 @pytest.fixture
 def manager(tmp_path, monkeypatch):
-    import services.task_runner.app.api as api
+    from services.task_runner.app import api
 
     PermissionEngine.reset()
     register_phase1_tools()
@@ -179,7 +180,7 @@ class TestWorker:
             seen.append(step.step_id)
             return {"ok": True}
 
-        import services.task_runner.app.api as api
+        from services.task_runner.app import api
 
         monkeypatch.setattr(api, "_execute", execute)
 
@@ -197,7 +198,7 @@ class TestWorker:
             seen.append(step.step_id)
             return {"ok": True}
 
-        import services.task_runner.app.api as api
+        from services.task_runner.app import api
 
         monkeypatch.setattr(api, "_execute", execute)
 

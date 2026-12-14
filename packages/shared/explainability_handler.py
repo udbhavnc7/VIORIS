@@ -18,7 +18,6 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from typing import Any
 
 from packages.shared.explainability import ExplainabilityEngine
 
@@ -26,23 +25,23 @@ logger = logging.getLogger(__name__)
 
 # Patterns that indicate an explainability query
 _WHY_PATTERNS = [
-    re.compile(r"\bwhy (?:did|do|was|were|have|had|would|could|should) you\b", re.I),
-    re.compile(r"\bwhy (?:did|do|was|were|have|had) (?:it|that|this|the)\b", re.I),
-    re.compile(r"\bwhat (?:made|caused|prompted) you\b", re.I),
-    re.compile(r"\bwhat(?:'s| is) the (?:reason|cause|purpose) (?:for|of|behind)\b", re.I),
-    re.compile(r"\bexplain\b", re.I),
-    re.compile(r"\bhow (?:did|do|was) (?:you|that|it)\b", re.I),
-    re.compile(r"\bwhat (?:happened|did (?:you|it|that))\b", re.I),
-    re.compile(r"\btell me (?:about|what|why|how)\b", re.I),
-    re.compile(r"\bwhat did you (?:just )?(?:do|execute|run|perform)\b", re.I),
-    re.compile(r"\bwhat (?:was|is) (?:that|this|it)\b", re.I),
+    re.compile(r"\bwhy (?:did|do|was|were|have|had|would|could|should) you\b", re.IGNORECASE),
+    re.compile(r"\bwhy (?:did|do|was|were|have|had) (?:it|that|this|the)\b", re.IGNORECASE),
+    re.compile(r"\bwhat (?:made|caused|prompted) you\b", re.IGNORECASE),
+    re.compile(r"\bwhat(?:'s| is) the (?:reason|cause|purpose) (?:for|of|behind)\b", re.IGNORECASE),
+    re.compile(r"\bexplain\b", re.IGNORECASE),
+    re.compile(r"\bhow (?:did|do|was) (?:you|that|it)\b", re.IGNORECASE),
+    re.compile(r"\bwhat (?:happened|did (?:you|it|that))\b", re.IGNORECASE),
+    re.compile(r"\btell me (?:about|what|why|how)\b", re.IGNORECASE),
+    re.compile(r"\bwhat did you (?:just )?(?:do|execute|run|perform)\b", re.IGNORECASE),
+    re.compile(r"\bwhat (?:was|is) (?:that|this|it)\b", re.IGNORECASE),
 ]
 
 # Patterns that specify WHAT to explain
 _TARGET_PATTERNS = [
-    re.compile(r"\b(?:about|for|to|regarding|with)\s+(.+?)(?:\s*$|\?)", re.I),
-    re.compile(r"\b(?:the|my|a|an)\s+(.+?)(?:\s+(?:action|step|decision|task|command|tool))", re.I),
-    re.compile(r"\buse\s+(.+?)(?:\s*$|\?)", re.I),
+    re.compile(r"\b(?:about|for|to|regarding|with)\s+(.+?)(?:\s*$|\?)", re.IGNORECASE),
+    re.compile(r"\b(?:the|my|a|an)\s+(.+?)(?:\s+(?:action|step|decision|task|command|tool))", re.IGNORECASE),
+    re.compile(r"\buse\s+(.+?)(?:\s*$|\?)", re.IGNORECASE),
 ]
 
 

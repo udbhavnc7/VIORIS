@@ -2,11 +2,10 @@
 
 import json
 import os
-import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 
 @dataclass
@@ -52,7 +51,7 @@ class LearnedPattern:
 class PreferenceStore:
     """Stores and retrieves user preferences."""
 
-    def __init__(self, persist_path: Optional[str] = None):
+    def __init__(self, persist_path: str | None = None):
         self._preferences: dict[str, UserPreference] = {}
         self._persist_path = persist_path
         if persist_path:
@@ -79,7 +78,7 @@ class PreferenceStore:
         pref = self._preferences.get(key)
         return pref.value if pref else default
 
-    def get_preference(self, key: str) -> Optional[UserPreference]:
+    def get_preference(self, key: str) -> UserPreference | None:
         return self._preferences.get(key)
 
     def remove(self, key: str) -> bool:
@@ -118,7 +117,7 @@ class PreferenceStore:
 class PatternLearner:
     """Learns and applies patterns from user interactions."""
 
-    def __init__(self, persist_path: Optional[str] = None):
+    def __init__(self, persist_path: str | None = None):
         self._patterns: dict[str, LearnedPattern] = {}
         self._persist_path = persist_path
         if persist_path:
@@ -142,7 +141,7 @@ class PatternLearner:
         if self._persist_path:
             self._save()
 
-    def find_match(self, trigger: str, threshold: float = 0.5) -> Optional[LearnedPattern]:
+    def find_match(self, trigger: str, threshold: float = 0.5) -> LearnedPattern | None:
         best_match = None
         best_score = 0.0
 
@@ -217,7 +216,7 @@ class AdaptiveResponder:
             return f"Hey {name}!" if name else "Hey!"
         return f"Hi {name}." if name else "Hi."
 
-    def adapt_response(self, base_response: str, context: Optional[dict] = None) -> str:
+    def adapt_response(self, base_response: str, context: dict | None = None) -> str:
         style = self.get_response_style()
         if style == "verbose":
             return f"Sure! {base_response} Let me know if you need anything else."

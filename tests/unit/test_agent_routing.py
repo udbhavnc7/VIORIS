@@ -12,7 +12,6 @@ import pytest
 
 from packages.shared.schemas import TaskStep
 
-
 BROWSER = "http://127.0.0.1:8431"
 DOCUMENTS = "http://127.0.0.1:8432"
 COMPUTER = "http://127.0.0.1:8430"

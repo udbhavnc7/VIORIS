@@ -85,7 +85,7 @@ def default_open_app(app: str) -> None:
             stderr=subprocess.DEVNULL,
         )
         logger.info("launched app: %s", app)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("failed to open app '%s': %s", app, exc)
 
 

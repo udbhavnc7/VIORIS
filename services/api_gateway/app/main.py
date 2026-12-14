@@ -35,6 +35,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from packages.shared.data_dir import data_path
 from packages.shared.graceful_degradation import DegradationMode
 from packages.shared.kill_phrase import detect_kill_phrase
 from packages.shared.permission_engine import PermissionEngine, register_all_tools
@@ -93,7 +94,7 @@ def get_store() -> PairingStore:
     if _store is None:
         # Persist devices + revocations + the signing secret across restarts.
         # The secret is generated once and stored beside the local database.
-        store_path = os.getenv("VIORIS_PAIRING_STORE", "vioris_data/pairing.json")
+        store_path = os.getenv("VIORIS_PAIRING_STORE") or str(data_path("pairing.json"))
         _store = PairingStore(store_path=store_path)
     return _store
 
@@ -322,7 +323,7 @@ async def _task_event_bridge() -> None:
                     await _forward_task_event(raw)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 — retry quietly when runner is offline
+        except Exception as exc:
             logger.debug("Task event bridge disconnected: %s", exc)
             await asyncio.sleep(backoff)
             backoff = min(backoff * 1.5, 15.0)
@@ -464,7 +465,7 @@ async def _proxy(
             ) from retry_exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"raw": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
@@ -632,7 +633,7 @@ async def _local_task_request(
         raise HTTPException(status_code=503, detail=f"task-runner unreachable: {exc}") from exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"raw": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
@@ -847,8 +848,9 @@ def get_pipeline():
 def _setup_hub_handlers(hub: WebSocketHub, pipeline) -> None:
     """Register message handlers on the hub for incoming phone commands."""
 
-    from .call_audio import CallAudioBuffer, base64_decode, float32_to_pcm16_bytes
     from packages.shared.stt import WhisperSTT
+
+    from .call_audio import CallAudioBuffer, base64_decode, float32_to_pcm16_bytes
 
     audio_buffers: dict[str, CallAudioBuffer] = {}
 
@@ -882,7 +884,7 @@ def _setup_hub_handlers(hub: WebSocketHub, pipeline) -> None:
                     "type": "tts",
                     "payload": {"call_id": call_id, "sample_rate": rate, "data": data},
                 })
-        except Exception as exc:  # noqa: BLE001 — TTS stays optional for now
+        except Exception as exc:
             logger.warning("TTS synthesis unavailable (text still shown): %s", exc)
 
     async def handle_call_audio(msg: WSMessage) -> None:
@@ -945,7 +947,7 @@ def _setup_hub_handlers(hub: WebSocketHub, pipeline) -> None:
                     is_critical = (
                         PermissionEngine.classify(record.get("tool")).tier == RiskTier.CRITICAL
                     )
-                except Exception:  # noqa: BLE001 — unknown tool is never approvable
+                except Exception:
                     is_critical = False
             if is_critical:
                 proof, error = _mint_voiceprint_proof(str(approval_id), audio)
@@ -1095,7 +1097,7 @@ async def ws_device(websocket: WebSocket) -> None:
     hub = get_hub()
 
     try:
-        client = await hub.connect(
+        await hub.connect(
             websocket,
             client_id=client_id,
             device_type=device_type,
@@ -1530,7 +1532,7 @@ async def v1_approvals(device: Device = Depends(_require_device)) -> dict:
         item = {k: v for k, v in approval.items() if k not in ("idempotency_key", "action_hash")}
         try:
             item["risk_level"] = PermissionEngine.classify(approval.get("tool")).tier.value
-        except Exception:  # noqa: BLE001 — unknown tools are shown as critical
+        except Exception:
             item["risk_level"] = "critical"
         safe.append(item)
     return {"device": device.device_id, "approvals": safe}
@@ -1634,7 +1636,7 @@ async def v1_approve(
         from packages.shared.schemas import RiskTier
 
         tier = PermissionEngine.classify(target.get("tool")).tier
-    except Exception as exc:  # noqa: BLE001 — unknown tool is never approvable
+    except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     headers: dict | None = None
@@ -1813,7 +1815,7 @@ async def _memory_request(method: str, path: str, body: dict | None = None) -> d
         raise HTTPException(status_code=503, detail=f"memory service unreachable: {exc}") from exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"detail": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
@@ -1901,7 +1903,7 @@ async def _knowledge_request(method: str, path: str, body: dict | None = None) -
         raise HTTPException(status_code=503, detail=f"knowledge service unreachable: {exc}") from exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"detail": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
@@ -1961,7 +1963,7 @@ async def _gmail_request(
         raise HTTPException(status_code=503, detail=f"Gmail connector unreachable: {exc}") from exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"detail": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
@@ -2063,7 +2065,7 @@ async def _whatsapp_request(
         raise HTTPException(status_code=503, detail=f"WhatsApp connector unreachable: {exc}") from exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"detail": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
@@ -2169,7 +2171,7 @@ async def _probe(url: str, timeout: float = 1.2) -> tuple[bool, str]:
         return True, f"reachable (HTTP {resp.status_code})"
     except httpx.RequestError:
         return False, "not reachable"
-    except Exception:  # noqa: BLE001
+    except Exception:
         return False, "not reachable"
 
 
@@ -2288,7 +2290,7 @@ async def _computer_request(method: str, path: str, body: dict | None = None) ->
         raise HTTPException(status_code=503, detail=f"computer agent unreachable: {exc}") from exc
     try:
         payload = resp.json()
-    except Exception:  # noqa: BLE001
+    except Exception:
         payload = {"raw": resp.text}
     if resp.status_code >= 400:
         detail = payload.get("detail") if isinstance(payload, dict) else str(payload)

@@ -3,8 +3,8 @@
 import json
 import time
 import uuid
-from datetime import datetime
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
@@ -23,6 +23,7 @@ _approvals: dict[str, dict] = {}
 
 # WebSocket hub (imported from websocket module)
 from services.api.app.websocket import WebSocketHub
+
 ws_hub = WebSocketHub()
 
 
@@ -31,7 +32,7 @@ ws_hub = WebSocketHub()
 
 class VoiceCommandRequest(BaseModel):
     text: str
-    call_id: Optional[str] = None
+    call_id: str | None = None
     user_id: str = "default"
 
 
@@ -41,7 +42,7 @@ class VoiceCommandResponse(BaseModel):
     actionables: list[dict] = Field(default_factory=list)
     trust_level: str = "unverified"
     requires_approval: bool = False
-    call_id: Optional[str] = None
+    call_id: str | None = None
 
 
 class ApprovalRequest(BaseModel):
@@ -72,7 +73,7 @@ class TaskStatusResponse(BaseModel):
     task_id: str
     status: str
     result: Any = None
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class DigestRequest(BaseModel):
@@ -118,7 +119,7 @@ async def approve_action(req: ApprovalRequest):
         raise HTTPException(status_code=404, detail=f"Action {req.action_id} not found")
 
     record["status"] = "approved" if req.approved else "rejected"
-    record["decided_at"] = datetime.utcnow().isoformat()
+    record["decided_at"] = datetime.now(UTC).isoformat()
 
     return ApprovalResponse(
         action_id=req.action_id,
@@ -150,17 +151,17 @@ async def start_call(req: CallStartRequest):
 
 @app.get("/api/call/{call_id}")
 async def get_call_status(call_id: str):
-    return {"call_id": call_id, "status": "active", "updated_at": datetime.utcnow().isoformat()}
+    return {"call_id": call_id, "status": "active", "updated_at": datetime.now(UTC).isoformat()}
 
 
 @app.post("/api/call/{call_id}/end")
 async def end_call(call_id: str):
-    return {"call_id": call_id, "status": "ended", "ended_at": datetime.utcnow().isoformat()}
+    return {"call_id": call_id, "status": "ended", "ended_at": datetime.now(UTC).isoformat()}
 
 
 @app.post("/api/digest")
 async def get_digest(req: DigestRequest):
-    from packages.shared.call_experience import ProactiveDigest, DigestItem
+    from packages.shared.call_experience import DigestItem, ProactiveDigest
     items = [DigestItem(**i) for i in req.items]
     digest = ProactiveDigest(call_id=req.call_id, items=items)
     return {"call_id": req.call_id, "spoken": digest.compose_spoken(), "items": req.items}
@@ -195,7 +196,7 @@ async def health_check():
         "status": "healthy",
         "version": "0.1.0",
         "connected_devices": ws_hub.connected_count,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
     }
 
 
@@ -237,7 +238,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str, device_type: 
                     }))
                     continue
                 record["status"] = "approved" if approved else "rejected"
-                record["decided_at"] = datetime.utcnow().isoformat()
+                record["decided_at"] = datetime.now(UTC).isoformat()
                 await websocket.send_text(json.dumps({
                     "type": "approval_result",
                     "payload": {

@@ -51,9 +51,9 @@ _manager: TaskManager | None = None
 def get_manager() -> TaskManager:
     global _manager
     if _manager is None:
-        from pathlib import Path
+        from packages.shared.data_dir import data_path
 
-        _manager = TaskManager(Path("vioris_data/task_runner.db"))
+        _manager = TaskManager(data_path("task_runner.db"))
     return _manager
 
 
@@ -160,7 +160,6 @@ def create_task(req: CreateTaskRequest) -> dict:
     else:
         # Natural language: plan deterministically where possible, else use
         # the local LLM planner. Nothing executes during planning.
-        from services.orchestrator.app.llm_client import PlannerBackendError
         from services.orchestrator.app.planner import Planner
 
         plan = Planner().plan(req.request)

@@ -5,8 +5,9 @@ instruction-shaped payloads, and refused if handed back to the planner as a
 user command.
 """
 
-import pytest
 from types import SimpleNamespace
+
+import pytest
 
 from packages.shared.email_connector import EmailMessage
 from packages.shared.untrusted_content import (

@@ -23,8 +23,8 @@ insufficient.
 
 from __future__ import annotations
 
-import re
 import logging
+import re
 from dataclasses import dataclass
 from enum import Enum
 
@@ -54,61 +54,61 @@ class ClassifiedIntent:
 # ---------------------------------------------------------------------------
 
 _QUERY_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\bwhat time\b", re.I), "time_query"),
-    (re.compile(r"\btell.*time\b", re.I), "time_query"),
-    (re.compile(r"\bwhat(?:'s| is) the (?:date|day)\b", re.I), "date_query"),
-    (re.compile(r"\bwhat(?:'s| is) (?:the )?weather\b", re.I), "weather_query"),
-    (re.compile(r"\bhow (?:many|much|long|old)\b", re.I), "count_query"),
-    (re.compile(r"\bwho (?:is|was|are)\b", re.I), "who_query"),
-    (re.compile(r"\bwhere (?:is|was|are)\b", re.I), "where_query"),
-    (re.compile(r"\bwhen (?:is|was|are|do|did|will)\b", re.I), "when_query"),
-    (re.compile(r"\bwhy (?:is|was|are|do|did|will)\b", re.I), "why_query"),
-    (re.compile(r"\b(?:show|tell|give) me\b", re.I), "show_query"),
-    (re.compile(r"\bcheck\b", re.I), "check_query"),
-    (re.compile(r"\bstatus\b", re.I), "status_query"),
-    (re.compile(r"\bunread\b", re.I), "unread_query"),
-    (re.compile(r"\bupcoming\b", re.I), "upcoming_query"),
-    (re.compile(r"\brecent\b", re.I), "recent_query"),
-    (re.compile(r"\b(?:do I|have I|did I) (?:have|has|get|got)\b", re.I), "possession_query"),
-    (re.compile(r"\bis (?:there|it)\b", re.I), "existence_query"),
-    (re.compile(r"\bwhat(?:'s| is) on (?:my )?calendar\b", re.I), "calendar_query"),
-    (re.compile(r"\bwhat(?:'s| is) (?:in|on) my (?:inbox|mail|email)\b", re.I), "email_query"),
-    (re.compile(r"\bany (?:new|unread|important)\b", re.I), "new_items_query"),
+    (re.compile(r"\bwhat time\b", re.IGNORECASE), "time_query"),
+    (re.compile(r"\btell.*time\b", re.IGNORECASE), "time_query"),
+    (re.compile(r"\bwhat(?:'s| is) the (?:date|day)\b", re.IGNORECASE), "date_query"),
+    (re.compile(r"\bwhat(?:'s| is) (?:the )?weather\b", re.IGNORECASE), "weather_query"),
+    (re.compile(r"\bhow (?:many|much|long|old)\b", re.IGNORECASE), "count_query"),
+    (re.compile(r"\bwho (?:is|was|are)\b", re.IGNORECASE), "who_query"),
+    (re.compile(r"\bwhere (?:is|was|are)\b", re.IGNORECASE), "where_query"),
+    (re.compile(r"\bwhen (?:is|was|are|do|did|will)\b", re.IGNORECASE), "when_query"),
+    (re.compile(r"\bwhy (?:is|was|are|do|did|will)\b", re.IGNORECASE), "why_query"),
+    (re.compile(r"\b(?:show|tell|give) me\b", re.IGNORECASE), "show_query"),
+    (re.compile(r"\bcheck\b", re.IGNORECASE), "check_query"),
+    (re.compile(r"\bstatus\b", re.IGNORECASE), "status_query"),
+    (re.compile(r"\bunread\b", re.IGNORECASE), "unread_query"),
+    (re.compile(r"\bupcoming\b", re.IGNORECASE), "upcoming_query"),
+    (re.compile(r"\brecent\b", re.IGNORECASE), "recent_query"),
+    (re.compile(r"\b(?:do I|have I|did I) (?:have|has|get|got)\b", re.IGNORECASE), "possession_query"),
+    (re.compile(r"\bis (?:there|it)\b", re.IGNORECASE), "existence_query"),
+    (re.compile(r"\bwhat(?:'s| is) on (?:my )?calendar\b", re.IGNORECASE), "calendar_query"),
+    (re.compile(r"\bwhat(?:'s| is) (?:in|on) my (?:inbox|mail|email)\b", re.IGNORECASE), "email_query"),
+    (re.compile(r"\bany (?:new|unread|important)\b", re.IGNORECASE), "new_items_query"),
 ]
 
 _COMMAND_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\b(?:stop|halt|cancel|abort|kill)\b", re.I), "stop_command"),
-    (re.compile(r"\bopen\b", re.I), "open_command"),
-    (re.compile(r"\blaunch\b", re.I), "launch_command"),
-    (re.compile(r"\bstart\b", re.I), "start_command"),
-    (re.compile(r"\bset (?:a )?reminder\b", re.I), "reminder_command"),
-    (re.compile(r"\bremind me\b", re.I), "reminder_command"),
-    (re.compile(r"\bclose\b", re.I), "close_command"),
-    (re.compile(r"\bplay\b", re.I), "play_command"),
-    (re.compile(r"\bpause\b", re.I), "pause_command"),
-    (re.compile(r"\bvolume\b", re.I), "volume_command"),
-    (re.compile(r"\bmute\b", re.I), "mute_command"),
-    (re.compile(r"\bscreenshot\b", re.I), "screenshot_command"),
-    (re.compile(r"\block\b", re.I), "lock_command"),
-    (re.compile(r"\bshutdown\b", re.I), "shutdown_command"),
-    (re.compile(r"\brestart\b", re.I), "restart_command"),
-    (re.compile(r"\bsend\b", re.I), "send_command"),
-    (re.compile(r"\bcall\b", re.I), "call_command"),
-    (re.compile(r"\btext\b", re.I), "text_command"),
-    (re.compile(r"\bturn (?:on|off)\b", re.I), "toggle_command"),
+    (re.compile(r"\b(?:stop|halt|cancel|abort|kill)\b", re.IGNORECASE), "stop_command"),
+    (re.compile(r"\bopen\b", re.IGNORECASE), "open_command"),
+    (re.compile(r"\blaunch\b", re.IGNORECASE), "launch_command"),
+    (re.compile(r"\bstart\b", re.IGNORECASE), "start_command"),
+    (re.compile(r"\bset (?:a )?reminder\b", re.IGNORECASE), "reminder_command"),
+    (re.compile(r"\bremind me\b", re.IGNORECASE), "reminder_command"),
+    (re.compile(r"\bclose\b", re.IGNORECASE), "close_command"),
+    (re.compile(r"\bplay\b", re.IGNORECASE), "play_command"),
+    (re.compile(r"\bpause\b", re.IGNORECASE), "pause_command"),
+    (re.compile(r"\bvolume\b", re.IGNORECASE), "volume_command"),
+    (re.compile(r"\bmute\b", re.IGNORECASE), "mute_command"),
+    (re.compile(r"\bscreenshot\b", re.IGNORECASE), "screenshot_command"),
+    (re.compile(r"\block\b", re.IGNORECASE), "lock_command"),
+    (re.compile(r"\bshutdown\b", re.IGNORECASE), "shutdown_command"),
+    (re.compile(r"\brestart\b", re.IGNORECASE), "restart_command"),
+    (re.compile(r"\bsend\b", re.IGNORECASE), "send_command"),
+    (re.compile(r"\bcall\b", re.IGNORECASE), "call_command"),
+    (re.compile(r"\btext\b", re.IGNORECASE), "text_command"),
+    (re.compile(r"\bturn (?:on|off)\b", re.IGNORECASE), "toggle_command"),
 ]
 
 # Patterns that indicate multi-intent or compound requests — always COMPLEX
 _COMPLEX_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\b(?:and|also|then|plus|additionally|while you(?:'re| are))\b", re.I), "compound_conjunction"),
-    (re.compile(r"\b(?:but|however|although|though)\b", re.I), "contrast_conjunction"),
-    (re.compile(r"\b(?:first|second|third|next|finally|after that|before that)\b", re.I), "sequence_markers"),
-    (re.compile(r"\b(?:don'?t|do not|never|stop)\b.*\b(?:but|and|also)\b", re.I), "negation_with_continuation"),
-    (re.compile(r"\b(?:draft|write|compose|create)\b.*\b(?:and|then|also)\b", re.I), "multi_action_draft"),
-    (re.compile(r"\b(?:send|email|message|text)\b.*\b(?:and|then|also)\b", re.I), "multi_action_communicate"),
-    (re.compile(r"\b(?:check|read|look)\b.*\b(?:and|then|also)\b", re.I), "multi_action_observe"),
-    (re.compile(r"\bwhat if\b", re.I), "hypothetical"),
-    (re.compile(r"\b(?:can you|could you|would you)\b.*\b(?:and|also|then)\b", re.I), "compound_request"),
+    (re.compile(r"\b(?:and|also|then|plus|additionally|while you(?:'re| are))\b", re.IGNORECASE), "compound_conjunction"),
+    (re.compile(r"\b(?:but|however|although|though)\b", re.IGNORECASE), "contrast_conjunction"),
+    (re.compile(r"\b(?:first|second|third|next|finally|after that|before that)\b", re.IGNORECASE), "sequence_markers"),
+    (re.compile(r"\b(?:don'?t|do not|never|stop)\b.*\b(?:but|and|also)\b", re.IGNORECASE), "negation_with_continuation"),
+    (re.compile(r"\b(?:draft|write|compose|create)\b.*\b(?:and|then|also)\b", re.IGNORECASE), "multi_action_draft"),
+    (re.compile(r"\b(?:send|email|message|text)\b.*\b(?:and|then|also)\b", re.IGNORECASE), "multi_action_communicate"),
+    (re.compile(r"\b(?:check|read|look)\b.*\b(?:and|then|also)\b", re.IGNORECASE), "multi_action_observe"),
+    (re.compile(r"\bwhat if\b", re.IGNORECASE), "hypothetical"),
+    (re.compile(r"\b(?:can you|could you|would you)\b.*\b(?:and|also|then)\b", re.IGNORECASE), "compound_request"),
 ]
 
 

@@ -68,7 +68,7 @@ class TokenVault:
                 raw = self._write_default_key(key_file)
         try:
             return bytes(raw) if isinstance(raw, str) else raw
-        except Exception:  # noqa: BLE001 - still normalize to bytes
+        except Exception:
             return bytes(raw)
 
     def _write_default_key(self, key_file) -> bytes:

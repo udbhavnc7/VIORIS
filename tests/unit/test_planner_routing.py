@@ -1,15 +1,14 @@
 """Tests for the planner's intent-based routing (Phase 7.1)."""
 
-import pytest
-from unittest.mock import MagicMock
 
-from packages.shared.intent_classifier import IntentType
+import pytest
+
 from packages.shared.permission_engine import (
     PermissionEngine,
     register_phase1_tools,
     register_phase6_connector_tools,
 )
-from services.orchestrator.app.planner import Planner, Plan
+from services.orchestrator.app.planner import Planner
 
 
 @pytest.fixture(autouse=True)
@@ -107,7 +106,7 @@ class TestFullPlannerRoute:
         tool_calls = [{"name": "system.get_time", "arguments": {}}]
         backend = FakeBackend(tool_calls=tool_calls)
         planner = Planner(backend=backend)
-        plan = planner.plan("banana random sentence")
+        planner.plan("banana random sentence")
 
         # Unknown intent falls through to LLM
         assert backend.call_count == 1

@@ -2,9 +2,8 @@
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Optional
 
 
 class ScreenType(Enum):
@@ -53,7 +52,7 @@ class ApprovalCardModel:
     description: str
     diff_summary: str = ""
     risk_level: str = "observe"
-    created_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     expires_in_seconds: int = 30
 
     def to_dict(self) -> dict:
@@ -167,7 +166,7 @@ class DashboardStats:
 class UIEvent:
     event_type: str
     payload: dict = field(default_factory=dict)
-    timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    timestamp: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def to_json(self) -> str:
         return json.dumps({

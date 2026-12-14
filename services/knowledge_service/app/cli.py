@@ -13,11 +13,13 @@ import json
 import sys
 from pathlib import Path
 
+from packages.shared.data_dir import data_path
+
 from .embeddings import FakeEmbedder, OllamaEmbedder
 from .ingest import ApprovalGate, NotApprovedError, extract_pages
 from .vector_store import VectorStore
 
-DEFAULT_DB = Path("vioris_data/knowledge.db")
+DEFAULT_DB = data_path("knowledge.db")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -46,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             approved = ApprovalGate().approve(src)
             pages = extract_pages(approved)
-        except (NotApprovedError, Exception) as exc:  # noqa: BLE001
+        except (NotApprovedError, Exception) as exc:
             print(f"ERROR: {exc}")
             return 1
         if pages is None:

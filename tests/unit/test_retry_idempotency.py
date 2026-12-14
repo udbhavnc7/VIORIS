@@ -2,7 +2,11 @@
 
 import pytest
 
-from packages.shared.permission_engine import PermissionEngine, register_phase1_tools, register_phase2_tools
+from packages.shared.permission_engine import (
+    PermissionEngine,
+    register_phase1_tools,
+    register_phase2_tools,
+)
 from packages.shared.schemas import RiskTier, TaskStatus, TaskStep
 from services.task_runner.app.approvals import ApprovalStore
 from services.task_runner.app.engine import TaskEngine
@@ -44,7 +48,7 @@ class TestRetryIdempotency:
         task.status = TaskStatus.FAILED
 
         # Retry
-        events = engine.retry_step(task, step.step_id)
+        engine.retry_step(task, step.step_id)
         assert step.status == TaskStatus.CREATED
         assert step.idempotency_key == old_key  # unchanged for observe
         assert step.error is None
@@ -170,7 +174,7 @@ class TestRetryBoundaries:
             assert step.status == TaskStatus.CREATED
 
         # 4th run: attempt count is 3 >= max_attempts(3), should fail permanently
-        outcome, events = engine.run_next_step(task, failing_execute)
+        outcome, _ = engine.run_next_step(task, failing_execute)
         assert outcome.ok is False
         assert "max attempts" in outcome.error
         assert task.status == TaskStatus.FAILED

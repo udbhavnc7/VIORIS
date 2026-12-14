@@ -1,11 +1,11 @@
 """Call Experience — ring events, call state, email react, proactive digest."""
 
-import json
 import asyncio
+import json
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any, AsyncIterator, Callable, Optional
 
 
 class CallState(Enum):
@@ -187,11 +187,11 @@ class DigestSchedule:
 
     TRIGGER_HOURS = (8, 13, 18)  # 8am, 1pm, 6pm
 
-    def __init__(self, custom_hours: Optional[list[int]] = None):
+    def __init__(self, custom_hours: list[int] | None = None):
         self.trigger_hours = custom_hours or list(self.TRIGGER_HOURS)
-        self.last_digest: Optional[datetime] = None
+        self.last_digest: datetime | None = None
 
-    def should_trigger(self, now: Optional[datetime] = None) -> bool:
+    def should_trigger(self, now: datetime | None = None) -> bool:
         now = now or datetime.now(UTC)
         current_hour = now.hour
 
@@ -205,10 +205,10 @@ class DigestSchedule:
 
         return True
 
-    def record_trigger(self, now: Optional[datetime] = None):
+    def record_trigger(self, now: datetime | None = None):
         self.last_digest = now or datetime.now(UTC)
 
-    def next_trigger(self, now: Optional[datetime] = None) -> Optional[datetime]:
+    def next_trigger(self, now: datetime | None = None) -> datetime | None:
         now = now or datetime.now(UTC)
         for hour in self.trigger_hours:
             next_time = now.replace(hour=hour, minute=0, second=0, microsecond=0)
@@ -254,11 +254,11 @@ class ProactiveDigest:
 class CallExperience:
     """Manages call lifecycle — ring, connect, audio, digest."""
 
-    def __init__(self, audio_stream: Optional[AudioStream] = None):
+    def __init__(self, audio_stream: AudioStream | None = None):
         self.state = CallState.IDLE
         self.audio_stream = audio_stream or AudioStream()
-        self.call_id: Optional[str] = None
-        self.ring_event: Optional[RingEvent] = None
+        self.call_id: str | None = None
+        self.ring_event: RingEvent | None = None
         self.digest = DigestSchedule()
         self._state_handlers: dict[CallState, list[Callable]] = {}
 
@@ -293,11 +293,11 @@ class CallExperience:
     def push_audio(self, data: bytes, timestamp: float, sample_rate: int = 16000) -> AudioFrame:
         return self.audio_stream.push(data, timestamp, sample_rate)
 
-    def get_digest(self, call_id: str, items: Optional[list[DigestItem]] = None) -> ProactiveDigest:
+    def get_digest(self, call_id: str, items: list[DigestItem] | None = None) -> ProactiveDigest:
         return ProactiveDigest(call_id=call_id, items=items or [])
 
-    def check_digest_trigger(self, now: Optional[datetime] = None) -> bool:
+    def check_digest_trigger(self, now: datetime | None = None) -> bool:
         return self.digest.should_trigger(now)
 
-    def trigger_digest(self, now: Optional[datetime] = None):
+    def trigger_digest(self, now: datetime | None = None):
         self.digest.record_trigger(now)

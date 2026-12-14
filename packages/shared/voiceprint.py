@@ -19,7 +19,6 @@ for Critical-tier actions. If no enrollment exists, verification fails closed
 from __future__ import annotations
 
 import logging
-import struct
 import wave
 from pathlib import Path
 from typing import Protocol
@@ -53,7 +52,7 @@ class ResemblyzerEncoder:
     def _load(self) -> None:
         if self._loaded:
             return
-        from resemblyzer import precompute_wav_feats  # noqa: F811 — deferred import
+        from resemblyzer import precompute_wav_feats
 
         self._precompute_wav_feats = precompute_wav_feats  # type: ignore[attr-defined]
         self._loaded = True

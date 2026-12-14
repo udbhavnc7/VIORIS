@@ -20,9 +20,9 @@ from services.orchestrator.app.llm_client import (
     OllamaBackend,
     OpenAICompatBackend,
     PlannerBackendError,
-    default_llm_backend,
     _extract_openai_tool_calls,
     _extract_tool_calls,
+    default_llm_backend,
 )
 
 MESSAGES = [{"role": "user", "content": "what time is it"}]

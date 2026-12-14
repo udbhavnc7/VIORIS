@@ -25,6 +25,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from packages.shared.data_dir import data_dir
 from packages.shared.permission_engine import (
     PermissionEngine,
     UnknownToolError,
@@ -54,8 +55,7 @@ app = FastAPI(title="Vioris Gmail Connector", version="0.1.0", lifespan=lifespan
 
 def _data_dir() -> Path:
     """Resolve the shared data dir, accepting the historical VIORUS_ spelling."""
-    raw = os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR", "vioris_data")
-    return Path(raw)
+    return data_dir()
 
 
 def _credentials() -> tuple[str, str]:

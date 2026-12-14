@@ -34,6 +34,8 @@ python run_vioris.py --gmail                # start the real Gmail connector on 
 python run_vioris.py --whatsapp             # start the real WhatsApp Web connector on 8446
 ```
 
+Copy `.env.example` to `.env` if you prefer file-based local config; the launcher loads it without overriding variables already set in your shell. Local data lives in `vioris_data/` by default, or wherever `VIORIS_DATA_DIR` points.
+
 | Service | Port | Role |
 |---|---|---|
 | Web interface | 8425 | React build served by a loopback-only Node proxy |
@@ -88,7 +90,7 @@ For phone access, put the laptop and the phone on a [Tailscale](https://tailscal
 
 ## Status
 
-**Working v1 local preview.** The full loop runs end to end: a request is turned into a plan, every step is classified by a static permission registry (48 tools, tiers Observe / Prepare / Execute / Critical), Execute and Critical steps stop at an exact diff card for approval, approved steps run, and every outcome lands in an append-only, hash-chained audit log. Each plan step also records *why* it was chosen; the task drawer can explain a whole plan and the Activity screen answers plain-language "why did you do that?" questions from that record. A kill phrase ("stop everything", "vioris stop", "emergency stop", "abort all") is matched before planning on every surface — voice, gateway, and task runner — so it halts work even if the planner is confused or hijacked. Gmail now has an approved write path: `react` and `send_reply` are Execute-tier, verify the approval ledger, replay idempotently, and refuse without approval. The interface covers Overview, Workflows, Approvals, Activity, Memory, Connections, Remote devices, Call, and Settings.
+**Working v1 local preview.** The full loop runs end to end: a request is turned into a plan, every step is classified by a static permission registry (51 tools, tiers Observe / Prepare / Execute / Critical), Execute and Critical steps stop at an exact diff card for approval, approved steps run, and every outcome lands in an append-only, hash-chained audit log. Each plan step also records *why* it was chosen; the task drawer can explain a whole plan and the Activity screen answers plain-language "why did you do that?" questions from that record. A kill phrase ("stop everything", "vioris stop", "emergency stop", "abort all") is matched before planning on every surface — voice, gateway, and task runner — so it halts work even if the planner is confused or hijacked. Gmail now has an approved write path: `react` and `send_reply` are Execute-tier, verify the approval ledger, replay idempotently, and refuse without approval. The interface covers Overview, Workflows, Approvals, Activity, Memory, Connections, Remote devices, Call, and Settings.
 
 What is deliberately simulated:
 

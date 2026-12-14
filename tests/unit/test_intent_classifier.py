@@ -1,10 +1,8 @@
 """Tests for the intent classifier (Phase 7.1)."""
 
-import pytest
 from packages.shared.intent_classifier import (
-    classify_intent,
-    ClassifiedIntent,
     IntentType,
+    classify_intent,
 )
 
 

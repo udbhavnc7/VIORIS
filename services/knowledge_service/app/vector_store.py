@@ -153,7 +153,7 @@ class VectorStore:
                         ),
                     )
                 self._conn.commit()
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.error("Failed to index document: %s", exc)
                 self._conn.rollback()
                 return IndexResult(doc_id="", chunks_indexed=0, ok=False, error=str(exc))

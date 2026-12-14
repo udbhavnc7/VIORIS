@@ -12,6 +12,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from packages.shared.data_dir import data_path
+
 
 def _env_bool(key: str, default: bool) -> bool:
     raw = os.getenv(key)
@@ -46,7 +48,7 @@ class AgentConfig:
 
     models_dir: Path = field(default_factory=lambda: Path(os.getenv("MODELS_DIR", "models")))
     db_path: Path = field(
-        default_factory=lambda: Path(os.getenv("DB_PATH", "vioris_data/vioris.db"))
+        default_factory=lambda: Path(os.getenv("DB_PATH") or data_path("vioris.db"))
     )
 
     @property

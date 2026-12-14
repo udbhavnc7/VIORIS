@@ -161,10 +161,7 @@ class BookmarksConnector(AbstractConnector):
         entry = self._vault.require_entry(self.service, source)
         if entry.get("expired"):
             raise ConnectorError(f"{source} snapshot marked expired — reconnect required")
-        try:
-            records = self.transport.read_snapshot(source)
-        except ConnectorError:
-            raise  # loud, not silent
+        records = self.transport.read_snapshot(source)
         q = (query or "").strip().lower()
         bookmarks: list[Bookmark] = []
         for r in records:

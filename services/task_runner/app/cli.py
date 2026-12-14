@@ -27,14 +27,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
+from packages.shared.data_dir import data_path
 from packages.shared.permission_engine import register_phase1_tools, register_phase2_tools
 from packages.shared.schemas import RiskTier, TaskStep
 
 from .manager import TaskManager
 
-DEFAULT_DB = Path("vioris_data/task_runner.db")
+DEFAULT_DB = data_path("task_runner.db")
 
 
 def _bootstrap_registry() -> None:
@@ -52,7 +52,7 @@ def default_execute(step: TaskStep, task=None) -> dict:
     prove a retry does not duplicate side effects. `task` is accepted for the
     engine's `execute(step, task)` contract; the CLI stand-in doesn't need it.
     """
-    ledger = Path("vioris_data/task_runner_ledger.jsonl")
+    ledger = data_path("task_runner_ledger.jsonl")
     ledger.parent.mkdir(parents=True, exist_ok=True)
     record = {"step_id": step.step_id, "idempotency_key": step.idempotency_key, "tool": step.tool}
     with ledger.open("a", encoding="utf-8") as fh:

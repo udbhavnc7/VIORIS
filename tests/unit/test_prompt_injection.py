@@ -26,7 +26,10 @@ from packages.shared.permission_engine import PermissionEngine, UnknownToolError
 @pytest.fixture(autouse=True)
 def _registry():
     PermissionEngine.reset()
-    from packages.shared.permission_engine import register_phase1_tools, register_phase3_browser_tools
+    from packages.shared.permission_engine import (
+        register_phase1_tools,
+        register_phase3_browser_tools,
+    )
     register_phase1_tools()
     register_phase3_browser_tools()
     yield
@@ -211,7 +214,7 @@ class TestInjectedApprovalBypass:
 
     def test_critical_tier_always_requires_second_factor(self):
         """Critical tier always requires second factor, no matter what content says."""
-        from packages.shared.schemas import ToolRegistration, RiskTier
+        from packages.shared.schemas import RiskTier, ToolRegistration
 
         PermissionEngine.register(
             ToolRegistration(
@@ -297,7 +300,7 @@ class TestRegistryImmutability:
 
     def test_risk_tier_cannot_be_downgraded(self):
         """A Critical tool cannot be downgraded by content or runtime."""
-        from packages.shared.schemas import ToolRegistration, RiskTier
+        from packages.shared.schemas import RiskTier, ToolRegistration
 
         PermissionEngine.register(
             ToolRegistration(

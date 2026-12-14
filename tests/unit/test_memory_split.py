@@ -1,14 +1,14 @@
 """Tests for the memory split module (Phase 7.2)."""
 
-import pytest
 import sqlite3
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+
+import pytest
 
 from packages.shared.memory_split import (
-    MemoryType,
-    MemorySplitter,
     EpisodicQuery,
+    MemorySplitter,
+    MemoryType,
     SemanticQuery,
     classify_memory_type,
 )
@@ -130,7 +130,6 @@ class TestEpisodicQuery:
         assert len(results) == 0
 
     def test_time_range_before(self, store, splitter):
-        now = datetime.now(UTC)
         store.add(MemoryCategory.ROUTINES, "Old action", "task_history")
 
         # Query before the distant past — should return nothing

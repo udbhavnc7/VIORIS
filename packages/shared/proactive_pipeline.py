@@ -11,22 +11,18 @@ Flow:
 
 from __future__ import annotations
 
-import asyncio
 import inspect
-import json
 import logging
 import time
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from email.utils import parseaddr
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
 
 from .call_experience import (
     CallExperience,
-    CallState,
     DigestItem,
     DigestSchedule,
     ProactiveDigest,
@@ -151,10 +147,10 @@ class CallSession:
     call_id: str
     source: RingSource
     status: DigestStatus = DigestStatus.PENDING
-    digest: Optional[ProactiveDigest] = None
+    digest: ProactiveDigest | None = None
     turns: list[DigestTurn] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
-    ended_at: Optional[float] = None
+    ended_at: float | None = None
     spoken_text: str = ""
     pending_actions: list[dict] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
@@ -187,14 +183,14 @@ class ProactiveCallPipeline:
     def __init__(
         self,
         hub: Any,  # WebSocketHub
-        gmail: Optional[GmailConnector] = None,
-        contacts: Optional[ContactBook] = None,
-        on_action: Optional[Callable] = None,
-        dialogue: Optional[DialogueOrchestrator] = None,
+        gmail: GmailConnector | None = None,
+        contacts: ContactBook | None = None,
+        on_action: Callable | None = None,
+        dialogue: DialogueOrchestrator | None = None,
         seed_demo_contacts: bool = False,
-        trigger_store: Optional[CallTriggerStore] = None,
-        digest_fetcher: Optional[Callable] = None,
-        contact_loader: Optional[Callable] = None,
+        trigger_store: CallTriggerStore | None = None,
+        digest_fetcher: Callable | None = None,
+        contact_loader: Callable | None = None,
     ):
         self.hub = hub
         self.gmail = gmail or GmailConnector()
@@ -217,8 +213,8 @@ class ProactiveCallPipeline:
     # ── tick: called periodically to check triggers ───────────────────────
 
     async def tick(
-        self, completed_tasks: Optional[Iterable[dict[str, Any]]] = None
-    ) -> Optional[str]:
+        self, completed_tasks: Iterable[dict[str, Any]] | None = None
+    ) -> str | None:
         """Check user triggers, then the daily digest schedule.
 
         ``completed_tasks`` is the task-runner snapshot used by
@@ -277,8 +273,8 @@ class ProactiveCallPipeline:
         call_id: str,
         driving_scenario: bool = False,
         *,
-        reason: Optional[str] = None,
-        extra_items: Optional[list[DigestItem]] = None,
+        reason: str | None = None,
+        extra_items: list[DigestItem] | None = None,
         record_schedule: bool = True,
     ) -> CallSession:
         """Fetch items, compose digest, push ring to phone."""
@@ -441,7 +437,7 @@ class ProactiveCallPipeline:
 
     # ── handle phone accepting the call ───────────────────────────────────
 
-    async def handle_call_accept(self, call_id: str) -> Optional[str]:
+    async def handle_call_accept(self, call_id: str) -> str | None:
         """Phone accepted the ring. Return the spoken digest text."""
         session = self._sessions.get(call_id)
         if not session:
@@ -973,7 +969,7 @@ class ProactiveCallPipeline:
         wanted = set(item_types)
         return [item for item in self._digest_items(session) if item.item_type in wanted]
 
-    def _first_digest_item(self, session: CallSession, item_type: str) -> Optional[DigestItem]:
+    def _first_digest_item(self, session: CallSession, item_type: str) -> DigestItem | None:
         for item in self._digest_items(session):
             if item.item_type == item_type:
                 return item
@@ -1113,7 +1109,7 @@ class ProactiveCallPipeline:
                 )
         return actions
 
-    def _resolve_contact_from_text(self, text: str) -> Optional[Contact]:
+    def _resolve_contact_from_text(self, text: str) -> Contact | None:
         name = self._extract_contact(text.lower())
         if not name:
             return None
@@ -1121,7 +1117,7 @@ class ProactiveCallPipeline:
         return matches[0] if matches else None
 
     @staticmethod
-    def _message_for_contact(text: str, contact: Contact) -> Optional[str]:
+    def _message_for_contact(text: str, contact: Contact) -> str | None:
         """Pull the message body that follows a name, alias or relationship."""
         low = text.lower()
         tokens = [contact.name, *contact.aliases, *relationship_phrases(contact.relationship)]
@@ -1142,7 +1138,7 @@ class ProactiveCallPipeline:
                 break
         return rest.strip().strip('"').strip("'") or None
 
-    def _extract_contact(self, text: str) -> Optional[str]:
+    def _extract_contact(self, text: str) -> str | None:
         """Extract a contact name from 'tell disha ...' style patterns."""
         stop_words = {
             "that", "to", "says", "said", "saying", "hey", "hi",
@@ -1175,14 +1171,14 @@ class ProactiveCallPipeline:
                     return " ".join(name_parts) if name_parts else None
         return None
 
-    def _extract_message_after(self, text: str) -> Optional[str]:
+    def _extract_message_after(self, text: str) -> str | None:
         """Extract message content after contact name."""
         for separator in (" that ", " to ", " says ", " said ", " hey ", " hi "):
             if separator in text:
                 return text.split(separator, 1)[1].strip().strip('"').strip("'")
         return None
 
-    def _extract_reply_intent(self, text: str) -> Optional[dict]:
+    def _extract_reply_intent(self, text: str) -> dict | None:
         """Parse "reply to <who>'s email saying <body>" without guessing.
 
         A bare "reply to Disha" returns None so it keeps its existing messaging
@@ -1197,7 +1193,7 @@ class ProactiveCallPipeline:
             return None
 
         body_match = re.search(
-            r"\b(?:saying|that|with(?: the)? message)\s+(.+)$", text, re.I
+            r"\b(?:saying|that|with(?: the)? message)\s+(.+)$", text, re.IGNORECASE
         )
         if not body_match:
             return None
@@ -1206,17 +1202,17 @@ class ProactiveCallPipeline:
             return None
 
         who_match = re.search(
-            r"\b(?:reply|respond)\s+to\s+(.+?)(?:'s)?\s+(?:email|mail)\b", text, re.I
+            r"\b(?:reply|respond)\s+to\s+(.+?)(?:'s)?\s+(?:email|mail)\b", text, re.IGNORECASE
         )
         who = ""
         if who_match:
             who = who_match.group(1).strip()
-            who = re.sub(r"^(?:the|this|that)\b\s*", "", who, flags=re.I).strip()
+            who = re.sub(r"^(?:the|this|that)\b\s*", "", who, flags=re.IGNORECASE).strip()
             if who.lower() in ("", "the", "this", "that", "email", "mail"):
                 who = ""
         return {"who": who, "body": body}
 
-    def _find_email_target(self, session: CallSession, who: str) -> Optional[DigestItem]:
+    def _find_email_target(self, session: CallSession, who: str) -> DigestItem | None:
         """Find the digest email the reply intent points at.
 
         An empty ``who`` means "this email" — the first email in the digest.
@@ -1235,7 +1231,7 @@ class ProactiveCallPipeline:
                 return item
         return None
 
-    def _extract_reaction(self, text: str) -> Optional[str]:
+    def _extract_reaction(self, text: str) -> str | None:
         """Extract emoji reaction from text."""
         emoji_map = {
             "thumbs up": "👍",
@@ -1254,7 +1250,7 @@ class ProactiveCallPipeline:
         for emoji in ("👍", "❤️", "😄", "😮", "😢", "🙏"):
             if emoji in text:
                 return emoji
-    def _extract_mail_intent(self, text: str) -> Optional[dict]:
+    def _extract_mail_intent(self, text: str) -> dict | None:
         """Extract mail intent, recipient, and message from utterance."""
         lower = text.lower().strip()
         # Strip common app-open prefixes
@@ -1300,7 +1296,7 @@ class ProactiveCallPipeline:
 
     # ── session access ────────────────────────────────────────────────────
 
-    def get_session(self, call_id: str) -> Optional[CallSession]:
+    def get_session(self, call_id: str) -> CallSession | None:
         return self._sessions.get(call_id)
 
     def get_active_sessions(self) -> list[CallSession]:

@@ -1,13 +1,10 @@
 """Tests for the proactive call pipeline."""
 
 import asyncio
-import json
-import time
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
-
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -74,12 +71,10 @@ from packages.shared.call_triggers import CallTriggerStore
 from packages.shared.contacts import Contact, ContactBook
 from packages.shared.proactive_pipeline import (
     CallSession,
-    CallRole,
     DigestStatus,
     DigestTurn,
     ProactiveCallPipeline,
 )
-
 
 # ── DigestSchedule ──────────────────────────────────────────────────────────
 

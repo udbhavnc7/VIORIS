@@ -14,7 +14,6 @@ Run:
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,6 +22,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
+from packages.shared.data_dir import data_dir
 from packages.shared.permission_engine import (
     PermissionEngine,
     UnknownToolError,
@@ -54,8 +54,7 @@ _connector: WhatsAppConnector | None = None
 
 def _data_dir() -> Path:
     """Resolve the shared data dir, accepting the historical VIORUS_ spelling."""
-    raw = os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR", "vioris_data")
-    return Path(raw)
+    return data_dir()
 
 
 def get_vault() -> TokenVault:

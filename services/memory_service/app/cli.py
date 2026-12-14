@@ -13,13 +13,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
+from packages.shared.data_dir import data_path
 from packages.shared.schemas import MemoryCategory
 
 from .store import MemoryStore, SensitiveOptInRequiredError
 
-DEFAULT_DB = Path("vioris_data/memory.db")
+DEFAULT_DB = data_path("memory.db")
 
 
 def main(argv: list[str] | None = None) -> int:

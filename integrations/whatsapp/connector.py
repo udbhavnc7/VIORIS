@@ -33,15 +33,15 @@ dead sessions are explicit and loud.
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterator, Protocol
+from typing import Any, Protocol
 
 from integrations.base import (
     AbstractConnector,
@@ -51,6 +51,7 @@ from integrations.base import (
     PermissionNotApprovedError,
     RateLimitError,
 )
+from packages.shared.data_dir import data_dir
 
 PERMISSION_EXPLANATION = (
     "Reads recent WhatsApp conversations from your linked browser session "
@@ -413,7 +414,7 @@ class PlaywrightWhatsAppTransport:
         self._pw: Any | None = None
         self._link_context: Any | None = None
         self._link_page: Any | None = None
-        base = os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR", "vioris_data")
+        base = str(data_dir())
         self._user_data_dir = user_data_dir or str(Path(base) / "whatsapp_profile")
 
     @contextmanager
@@ -450,14 +451,14 @@ class PlaywrightWhatsAppTransport:
         try:
             page.wait_for_selector(self.CHAT_LIST, timeout=timeout_ms)
             return True
-        except Exception:  # noqa: BLE001 - browser/profile failures fail closed
+        except Exception:
             return False
 
     @staticmethod
     def _first_text(locator: Any) -> str:
         try:
             value = locator.first.text_content(timeout=2_000)
-        except Exception:  # noqa: BLE001
+        except Exception:
             return ""
         return " ".join(str(value or "").split())
 

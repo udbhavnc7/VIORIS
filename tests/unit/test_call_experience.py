@@ -2,9 +2,7 @@
 
 import json
 from datetime import datetime, timedelta
-from unittest.mock import AsyncMock
 
-import pytest
 from packages.shared.call_experience import (
     AudioFrame,
     AudioStream,
@@ -83,7 +81,7 @@ class TestEmailReact:
 
     def test_no_reaction_valid(self):
         react = EmailReact(email_id="e1", sender="Disha", subject="Re: Dinner", reaction="None")
-        valid, err = react.validate()
+        valid, _ = react.validate()
         assert valid
 
     def test_missing_email_id(self):

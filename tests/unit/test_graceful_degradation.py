@@ -1,12 +1,11 @@
 """Tests for graceful degradation (Phase 10.1)."""
 
-import pytest
 
 from packages.shared.graceful_degradation import (
     DegradationMode,
+    InteractionMode,
     SubsystemHealth,
     SubsystemStatus,
-    InteractionMode,
     TextFallback,
 )
 
@@ -200,7 +199,7 @@ class TestTextFallback:
         mode = DegradationMode()
 
         def runner(text):
-            return {"reply": f"Time is 3pm", "tool": "system.get_time", "status": "ok"}
+            return {"reply": "Time is 3pm", "tool": "system.get_time", "status": "ok"}
 
         fb = TextFallback(mode=mode, command_runner=runner)
         result = fb.handle("what time is it")

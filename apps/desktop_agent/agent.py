@@ -3,20 +3,21 @@
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
 
-from packages.shared.config import ViorisConfig
-from packages.shared.dialogue import DialogueOrchestrator, OrchestratorResult
-from packages.shared.contacts import ContactBook, ContactResolver
-from packages.shared.learning import PreferenceStore, PatternLearner, AdaptiveResponder
-from packages.shared.smart_home import HomeAssistantConnector
-from packages.shared.email_connector import GmailConnector
 from packages.shared.browser import BrowserManager
-from packages.shared.multi_agent import AgentOrchestrator, AgentRole, AgentTask
-from packages.shared.call_experience import CallExperience, CallState, RingEvent, RingSource
+from packages.shared.call_experience import CallExperience, RingEvent, RingSource
+from packages.shared.config import ViorisConfig
+from packages.shared.contacts import ContactBook, ContactResolver
+from packages.shared.dialogue import DialogueOrchestrator
+from packages.shared.email_connector import GmailConnector
+from packages.shared.learning import AdaptiveResponder, PatternLearner, PreferenceStore
+from packages.shared.multi_agent import AgentOrchestrator, AgentRole
 from packages.shared.permission_engine import PermissionEngine
+from packages.shared.smart_home import HomeAssistantConnector
 
 logger = logging.getLogger("vioris.agent")
 
@@ -41,7 +42,7 @@ class AgentEvent:
 class DesktopAgent:
     """The main Vioris agent — connects all subsystems."""
 
-    def __init__(self, config: Optional[ViorisConfig] = None):
+    def __init__(self, config: ViorisConfig | None = None):
         self.config = config or ViorisConfig.from_env()
         self.state = AgentState.IDLE
 
@@ -113,7 +114,7 @@ class DesktopAgent:
         await self.browser.close_all()
         await self._emit(AgentEvent("agent_stopped"))
 
-    async def process_utterance(self, utterance: str, call_id: Optional[str] = None) -> dict:
+    async def process_utterance(self, utterance: str, call_id: str | None = None) -> dict:
         self.state = AgentState.PROCESSING
         self._commands_processed += 1
 
@@ -199,8 +200,8 @@ class DesktopAgent:
         await self._emit(AgentEvent("call_ended"))
         return {"status": "ended"}
 
-    async def get_digest(self, items: Optional[list] = None) -> dict:
-        from packages.shared.call_experience import ProactiveDigest, DigestItem
+    async def get_digest(self, items: list | None = None) -> dict:
+        from packages.shared.call_experience import DigestItem
         digest_items = [DigestItem(**i) for i in (items or [])]
         digest = self.call_experience.get_digest("digest", digest_items)
         return {"spoken": digest.compose_spoken(), "items": [i.to_dict() for i in digest_items]}

@@ -1,12 +1,11 @@
 """Tests for the VLM tool (Phase 7.3)."""
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 from packages.shared.vision_model import (
-    VisionLanguageModel,
     ScreenDescription,
     ScreenElement,
+    VisionLanguageModel,
 )
 
 

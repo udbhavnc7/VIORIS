@@ -240,7 +240,7 @@ class DocumentsAgent:
                 timeout=60,
                 check=False,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return DocsOutcome(tool="terminal.run", ok=False, note="exec failed", error=str(exc))
         self._executions.append("terminal.run")
         return DocsOutcome(

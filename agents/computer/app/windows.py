@@ -63,6 +63,7 @@ public class WinEnum {
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     if out.returncode != 0:
         raise WindowLookupError(f"enumeration backend failed: {out.stderr.strip()[:200]}")

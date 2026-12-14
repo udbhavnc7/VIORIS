@@ -6,7 +6,6 @@ task-runner API, the gateway, and the voice loop before the planner runs.
 """
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -32,7 +31,6 @@ from services.api_gateway.app import main as gw
 from services.api_gateway.app.pairing import PairingStore
 from services.task_runner.app.api import app as tr_app
 from services.task_runner.app.manager import TaskManager
-
 
 # ─── shared matcher ──────────────────────────────────────────────────────────
 

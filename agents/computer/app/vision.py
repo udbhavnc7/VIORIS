@@ -40,6 +40,7 @@ $bmp.Save("{0}")
         capture_output=True,
         text=True,
         timeout=30,
+        check=False,
     )
     if result.returncode != 0 or not where.exists():
         raise VisionError(f"screenshot backend failed: {result.stderr.strip()[:200]}")

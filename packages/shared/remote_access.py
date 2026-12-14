@@ -3,10 +3,11 @@
 import asyncio
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Callable, Optional
+from typing import Any
 
 
 class RemoteCommand(Enum):
@@ -198,7 +199,7 @@ class TailscaleBridge:
         finally:
             self._connections.pop(device_id, None)
 
-    async def send_to_device(self, device_id: str, request: RemoteRequest) -> Optional[RemoteResponse]:
+    async def send_to_device(self, device_id: str, request: RemoteRequest) -> RemoteResponse | None:
         websocket = self._connections.get(device_id)
         if not websocket:
             return None

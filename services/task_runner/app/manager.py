@@ -193,7 +193,7 @@ class TaskManager:
                 continue
             try:
                 self.engine.stop(task)
-            except Exception:  # noqa: BLE001 — a stuck task must not block the rest
+            except Exception:
                 task.status = TaskStatus.STOPPED
             self._persist(task)
             self.append_audit("system", "stopped", {"emergency": True}, task.task_id)

@@ -8,8 +8,8 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from services.api.app.websocket import WSClient, WSMessage, WebSocketHub
 from services.api.app.main import app
+from services.api.app.websocket import WebSocketHub, WSClient, WSMessage
 
 
 class FakeWebSocket:

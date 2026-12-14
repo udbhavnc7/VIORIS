@@ -156,10 +156,7 @@ class HistoryConnector(AbstractConnector):
         entry = self._vault.require_entry(self.service, source)
         if entry.get("expired"):
             raise ConnectorError(f"{source} snapshot marked expired — reconnect required")
-        try:
-            records = self.transport.read_recent(source, hours)
-        except ConnectorError:
-            raise  # loud, not silent
+        records = self.transport.read_recent(source, hours)
         entries = [
             HistoryEntry(
                 url=r["url"],

@@ -7,7 +7,6 @@ from packages.shared.voiceprint import (
     FakeEncoder,
     VoiceprintManager,
     cosine_similarity,
-    load_wav_mono_float32,
 )
 
 
@@ -153,7 +152,7 @@ class TestPermissionEngineIntegration:
 
     def test_critical_requires_second_factor(self):
         from packages.shared.permission_engine import PermissionEngine
-        from packages.shared.schemas import ToolRegistration, RiskTier
+        from packages.shared.schemas import RiskTier, ToolRegistration
 
         PermissionEngine.reset()
         PermissionEngine.register(

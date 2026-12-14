@@ -1,10 +1,9 @@
 """Integration tests — full pipeline (agent → dialogue → execute → respond)."""
 
-import asyncio
 import pytest
-from apps.desktop_agent.agent import DesktopAgent, AgentState, AgentEvent
+
+from apps.desktop_agent.agent import AgentEvent, AgentState, DesktopAgent
 from packages.shared.config import ViorisConfig
-from packages.shared.contacts import Contact, ContactBook
 
 
 class TestDesktopAgent:
@@ -27,7 +26,7 @@ class TestDesktopAgent:
 
     def test_config_validate(self):
         config = ViorisConfig()
-        valid, errors = config.validate()
+        valid, _ = config.validate()
         assert valid
 
     def test_config_validate_bad_port(self):

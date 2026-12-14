@@ -13,15 +13,14 @@ Run:
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
+from packages.shared.data_dir import data_dir
 from packages.shared.permission_engine import (
     PermissionEngine,
     UnknownToolError,
@@ -48,7 +47,7 @@ _connector: HistoryConnector | None = None
 def get_vault() -> TokenVault:
     global _vault
     if _vault is None:
-        base = Path(os.getenv("VIORUS_DATA_DIR", "vioris_data"))
+        base = data_dir()
         _vault = TokenVault(base / "tokens.db", key_file=base / "token.key")
     return _vault
 

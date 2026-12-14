@@ -1,12 +1,10 @@
 """Tests for Phase 8.6 — Dialogue Orchestrator."""
 
 import numpy as np
-import pytest
 
 from packages.shared.dialogue import (
     ActionabilityFlagger,
     ActionableItem,
-    CallSession,
     CallSessionTrust,
     CompoundCommandSplitter,
     DialogueContext,
@@ -14,11 +12,9 @@ from packages.shared.dialogue import (
     Entity,
     MultiIntentDecomposer,
     ResponseComposer,
-    SubIntent,
     ToolResult,
     TrustLevel,
 )
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # DialogueContext
@@ -410,7 +406,7 @@ class TestDialogueOrchestrator:
         orch.start_call()
         orch.process("tell Disha I'll be late")
         # Next turn should have context
-        result = orch.process("what about Bob?")
+        orch.process("what about Bob?")
         assert orch.context.turn_count == 2
 
     def test_actionables_from_results(self):

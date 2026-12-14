@@ -1,13 +1,10 @@
 """Email Connector — Gmail API wrapper with OAuth2."""
 
 import base64
-import json
 import os
 from dataclasses import dataclass, field
-from datetime import datetime
 from email.mime.text import MIMEText
 from pathlib import Path
-from typing import Any, Optional
 
 
 @dataclass
@@ -143,7 +140,7 @@ class GmailConnector:
         except Exception:
             return []
 
-    def get_message(self, message_id: str) -> Optional[EmailMessage]:
+    def get_message(self, message_id: str) -> EmailMessage | None:
         if not self._connected:
             return None
 

@@ -208,7 +208,7 @@ class TaskEngine:
 
         try:
             result = execute(step, task)
-        except Exception as exc:  # noqa: BLE001 — tool failure becomes a failed step
+        except Exception as exc:
             step.status = TaskStatus.FAILED
             step.error = str(exc)
             task.updated_at = _now()
@@ -358,9 +358,9 @@ def _default_verify(step: TaskStep, result: dict | None) -> tuple[bool, str]:
 
 
 def _now():
-    from datetime import datetime
+    from datetime import UTC, datetime
 
-    return datetime.utcnow()
+    return datetime.now(UTC)
 
 
 def _ev(actor: str, action: AuditAction, detail: dict) -> dict:

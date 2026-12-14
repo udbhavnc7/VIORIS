@@ -11,10 +11,9 @@ to be listening on the port.
 import asyncio
 import json
 import os
-import sys
-import websockets
 
 import pytest
+import websockets
 
 TOKEN = os.environ.get("VIORIS_LIVE_TOKEN", "")
 pytestmark = pytest.mark.skipif(

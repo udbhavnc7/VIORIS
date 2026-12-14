@@ -65,7 +65,7 @@ class BrowserAgent:
             return BrowserOutcome(tool="browser.navigate", ok=False, note="invalid URL")
         try:
             snap = self.driver.navigate(url)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return BrowserOutcome(
                 tool="browser.navigate", ok=False, note="navigation failed", error=str(exc)
             )
@@ -83,7 +83,7 @@ class BrowserAgent:
     def read_page(self) -> BrowserOutcome:
         try:
             snap = self.driver.read_page()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return BrowserOutcome(
                 tool="browser.read_page", ok=False, note="could not read page", error=str(exc)
             )
@@ -115,7 +115,7 @@ class BrowserAgent:
         try:
             element = self._resolve(description)
             self.driver.fill(element, value)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return BrowserOutcome(
                 tool="browser.fill_field", ok=False, note="fill failed", error=str(exc)
             )
@@ -136,7 +136,7 @@ class BrowserAgent:
                 return self._surfaced("browser.click_element", wall, snap.url)
             element = self._resolve(description)
             after = self.driver.click(element)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return BrowserOutcome(
                 tool="browser.click_element", ok=False, note="click failed", error=str(exc)
             )

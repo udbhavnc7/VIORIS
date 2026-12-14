@@ -25,9 +25,10 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -310,11 +311,7 @@ class MultiIntentDecomposer:
                 intent_type = "rejection"
             else:
                 intent_type = "command"
-        elif any(re.search(p, low, re.IGNORECASE) for p in _ACTIONABILITY_SIGNALS):
-            intent_type = "query"
-        elif low.startswith(("what", "who", "where", "when", "how", "why", "which")):
-            intent_type = "query"
-        elif low.startswith(("tell me", "show me", "list", "read")):
+        elif any(re.search(p, low, re.IGNORECASE) for p in _ACTIONABILITY_SIGNALS) or low.startswith(("what", "who", "where", "when", "how", "why", "which")) or low.startswith(("tell me", "show me", "list", "read")):
             intent_type = "query"
         elif negated:
             intent_type = "rejection"
@@ -435,7 +432,7 @@ class ActionabilityFlagger:
         """Convert a result item to searchable text."""
         parts = []
         for key in ("subject", "summary", "snippet", "body", "text", "content"):
-            if key in item and item[key]:
+            if item.get(key):
                 parts.append(str(item[key]))
         return " ".join(parts)
 

@@ -45,7 +45,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "apps" / "web"
-DATA = ROOT / "vioris_data"
+DATA = Path(os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR") or ROOT / "vioris_data")
 
 NPM = shutil.which("npm")
 NODE = shutil.which("node")
@@ -274,6 +274,20 @@ def stop_all(services: list[Service]) -> None:
 
 
 def main() -> int:
+    global DATA
+    # Optional local config: `.env` is gitignored, and existing process env
+    # always wins over the file. python-dotenv is already a project dependency;
+    # when it is absent, env vars still work exactly as before.
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env", override=False)
+    except ImportError:
+        pass
+    DATA = Path(
+        os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR") or ROOT / "vioris_data"
+    )
+
     parser = argparse.ArgumentParser(description="Run the local Vioris stack")
     parser.add_argument("--no-demo", action="store_true", help="do not start sample connectors")
     parser.add_argument("--no-ui", action="store_true", help="backend only")
@@ -299,7 +313,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     demo = not args.no_demo
 
     env = os.environ.copy()
@@ -339,7 +353,7 @@ def main() -> int:
             print(
                 "  --gmail needs Gmail OAuth credentials. Set "
                 "VIORIS_GMAIL_CLIENT_ID / VIORIS_GMAIL_CLIENT_SECRET, or write "
-                "vioris_data/gmail_credentials.json with client_id and client_secret."
+                f"{DATA / 'gmail_credentials.json'} with client_id and client_secret."
             )
             return 1
         # Override the demo URL set above: Gmail now talks to its real connector.

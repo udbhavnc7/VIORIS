@@ -17,7 +17,7 @@ from services.task_runner.app.manager import TaskManager
 
 @pytest.fixture
 def tr_client(tmp_path, monkeypatch):
-    import services.task_runner.app.api as api
+    from services.task_runner.app import api
 
     PermissionEngine.reset()
     register_phase2_tools()

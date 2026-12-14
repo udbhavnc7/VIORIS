@@ -18,12 +18,12 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from packages.shared.intent_classifier import classify_intent, IntentType
+from packages.shared.intent_classifier import ClassifiedIntent, classify_intent
 from packages.shared.permission_engine import PermissionEngine, UnknownToolError
 from packages.shared.schemas import TaskStep
 from packages.shared.untrusted_content import is_quarantined_text
 
-from .llm_client import default_llm_backend, PlannerBackendError
+from .llm_client import PlannerBackendError, default_llm_backend
 from .tool_schema import build_tool_schema
 
 logger = logging.getLogger(__name__)
@@ -148,7 +148,7 @@ class Planner:
         accept_routine = re.search(
             r"\bautomate\s+(?:this\s+|that\s+|the\s+)?routine\s+([a-z0-9_]+)\b",
             text,
-            re.I,
+            re.IGNORECASE,
         )
         if accept_routine:
             return Plan(
@@ -209,7 +209,7 @@ class Planner:
             r"\b(?:send|text|message)\s+(?:a\s+)?(?:message\s+|text\s+)?to\s+(.+?)\s+"
             r"(?:saying|that says|about|:)\s*(.+)$",
             text,
-            re.I,
+            re.IGNORECASE,
         )
         if msg:
             recipient = msg.group(1).strip(" ,.")
@@ -238,7 +238,7 @@ class Planner:
         reserve = re.search(
             r"\b(?:reserve|book|reservation)\b.*?\bat\s+(.+?)(?:\s+for\s+(\d+))?(?:\s+(?:on|tomorrow|today).*)?$",
             text,
-            re.I,
+            re.IGNORECASE,
         )
         if re.search(r"\b(reserve|book a table|reservation)\b", lower) and reserve:
             venue = reserve.group(1).strip(" ,.")
@@ -294,7 +294,7 @@ class Planner:
                     )
                 ],
             )
-        contact = re.search(r"\b(?:find|search|look up)\s+(?:contact\s+)?(.+?)(?:\s+in\s+contacts)?$", text, re.I)
+        contact = re.search(r"\b(?:find|search|look up)\s+(?:contact\s+)?(.+?)(?:\s+in\s+contacts)?$", text, re.IGNORECASE)
         if "contact" in lower and contact:
             return Plan(
                 request=transcript,
@@ -323,7 +323,7 @@ class Planner:
         toggle = re.search(
             r"\bturn\s+(on|off)\s+(?:the\s+)?(.+)$",
             text,
-            re.I,
+            re.IGNORECASE,
         )
         if toggle:
             action = toggle.group(1).lower()
@@ -373,7 +373,7 @@ class Planner:
                     )
                 ],
             )
-        bm = re.search(r"\b(?:search|find|check)\s+bookmarks?(?:\s+for)?\s*(.*)$", text, re.I)
+        bm = re.search(r"\b(?:search|find|check)\s+bookmarks?(?:\s+for)?\s*(.*)$", text, re.IGNORECASE)
         if "bookmark" in lower:
             query = bm.group(1).strip(" .?") if bm else ""
             return Plan(
@@ -401,7 +401,7 @@ class Planner:
         prep_call = re.search(
             r"\b(?:prepare|draft)\s+(?:a\s+)?call\s+(?:to\s+)?(.+?)(?:\s+(?:about|for)\s+(.+))?$",
             text,
-            re.I,
+            re.IGNORECASE,
         )
         if prep_call:
             recipient = prep_call.group(1).strip(" ,.")
@@ -472,7 +472,7 @@ class Planner:
             )
 
         # ── isolated browser: navigate / read page ───────────────────────
-        nav = re.search(r"\b(?:navigate|browse|open|go)\s+(?:to\s+)?(https?://\S+)", text, re.I)
+        nav = re.search(r"\b(?:navigate|browse|open|go)\s+(?:to\s+)?(https?://\S+)", text, re.IGNORECASE)
         if nav:
             return Plan(
                 request=transcript,
@@ -498,7 +498,7 @@ class Planner:
             )
 
         # ── allow-listed files: search ───────────────────────────────────
-        fsearch = re.search(r"\b(?:search|find)\s+files?(?:\s+for)?\s+(.+)$", text, re.I)
+        fsearch = re.search(r"\b(?:search|find)\s+files?(?:\s+for)?\s+(.+)$", text, re.IGNORECASE)
         if fsearch:
             return Plan(
                 request=transcript,
@@ -514,15 +514,13 @@ class Planner:
 
         return None
 
-    def _direct_route(self, transcript: str, intent: "ClassifiedIntent") -> Plan:
+    def _direct_route(self, transcript: str, intent: ClassifiedIntent) -> Plan:
         """Handle simple intents without the LLM planner.
 
         Maps known simple patterns to their tool calls. Unrecognized simple
         intents still fall through to the LLM (returns empty steps so caller
         can decide to escalate).
         """
-        from packages.shared.intent_classifier import ClassifiedIntent
-
         text = transcript.strip().lower()
 
         # Time queries — direct, no LLM needed
@@ -559,7 +557,7 @@ class Planner:
         if intent.matched_pattern in ("open_command", "launch_command"):
             # Try to extract app name after "open"/"launch"
             import re
-            m = re.search(r"\b(?:open|launch)\s+(.+)", text, re.I)
+            m = re.search(r"\b(?:open|launch)\s+(.+)", text, re.IGNORECASE)
             app_name = m.group(1).strip() if m else ""
             if app_name:
                 return Plan(
@@ -578,7 +576,7 @@ class Planner:
         # Reminder commands — extract reminder text and time
         if intent.matched_pattern in ("reminder_command",):
             import re
-            m = re.search(r"(?:set (?:a )?reminder|remind me)\s+(?:to\s+)?(.+?)(?:\s+(?:at|for|on)\s+(.+))?$", text, re.I)
+            m = re.search(r"(?:set (?:a )?reminder|remind me)\s+(?:to\s+)?(.+?)(?:\s+(?:at|for|on)\s+(.+))?$", text, re.IGNORECASE)
             if m:
                 reminder_text = (m.group(1) or "").strip()
                 at = (m.group(2) or "").strip()

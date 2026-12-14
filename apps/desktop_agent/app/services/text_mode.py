@@ -11,7 +11,7 @@ Nothing here speaks or listens: the caller supplies the lines and an emitter.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 from packages.shared.graceful_degradation import DegradationMode, TextFallback
 

@@ -20,7 +20,7 @@ never fires a reservation. Failures are explicit and loud.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Protocol
 
 from integrations.base import (
@@ -290,7 +290,7 @@ def _parse_dt(value: str) -> datetime:
     try:
         return datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (ValueError, AttributeError):
-        return datetime.now()
+        return datetime.now(UTC)
 
 
 class PlaywrightReservationsTransport:

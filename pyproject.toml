@@ -64,3 +64,12 @@ asyncio_mode = "auto"
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+extend-exclude = ["apps/web", "apps/mobile_app", "apps/portfolio", "mobile"]
+
+[tool.ruff.lint]
+# Start from the classic E/F correctness set plus import sorting. The repo has
+# intentional patterns (FastAPI Depends defaults, env/path setup before
+# imports in entrypoints and tests, local-time display) that the broader
+# stylistic rules flag as noise.
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = ["E402"]

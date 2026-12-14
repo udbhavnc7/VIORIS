@@ -93,6 +93,18 @@ class TestLifecycle:
         assert task.steps[1].status == TaskStatus.CANCELLED
 
 
+class TestTimestamps:
+    def test_updates_are_timezone_aware_utc(self):
+        eng = TaskEngine()
+        task = eng.create_task("t", [step()])
+        eng.start(task)
+        eng.run_next_step(task, ok_execute)
+
+        assert task.created_at.tzinfo is not None
+        assert task.updated_at.tzinfo is not None
+        assert task.updated_at >= task.created_at
+
+
 class TestRetry:
     def test_retry_same_idempotency_key_no_duplicated_side_effect(self):
         eng = TaskEngine(max_attempts=3)

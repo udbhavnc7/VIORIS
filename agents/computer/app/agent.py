@@ -24,6 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from packages.shared.data_dir import data_path
 from packages.shared.permission_engine import UnknownToolError
 from packages.shared.untrusted_content import UntrustedContent
 from packages.shared.vision_model import ScreenDescription, VisionLanguageModel
@@ -32,8 +33,6 @@ from .vision import default_ocr, default_screenshot
 from .windows import default_list_windows, default_lock_workstation, default_open_app
 
 logger = logging.getLogger(__name__)
-
-SCREENSHOT_DIR = Path("vioris_data/screenshots")
 
 # The VLM reports backend failures as a description instead of raising; those
 # strings must never be mistaken for a successful observation.
@@ -73,7 +72,7 @@ class ComputerAgent:
         lock_workstation_fn: Callable[[], None] | None = None,
         vlm_describe_fn: Callable[[bytes, str | None], ScreenDescription] | None = None,
     ) -> None:
-        self._screenshot_dir = Path(screenshot_dir or SCREENSHOT_DIR)
+        self._screenshot_dir = Path(screenshot_dir or data_path("screenshots"))
         self._list_windows = list_windows_fn or default_list_windows
         self._screenshot = screenshot_fn or default_screenshot
         self._ocr = ocr_fn or default_ocr
@@ -87,7 +86,7 @@ class ComputerAgent:
         """OBSERVE: read-only window listing."""
         try:
             windows = self._list_windows()
-        except Exception as exc:  # noqa: BLE001 — backend failure becomes a typed error
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.list_windows",
                 ok=False,
@@ -112,7 +111,7 @@ class ComputerAgent:
             )
         try:
             self._open_app(name.strip())
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.open_app",
                 ok=False,
@@ -123,7 +122,7 @@ class ComputerAgent:
         # Re-check the screen: did the window actually appear?
         try:
             windows = self._list_windows()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.open_app",
                 ok=True,
@@ -150,12 +149,12 @@ class ComputerAgent:
 
     def capture_screenshot(self) -> ActionOutcome:
         """OBSERVE: save a screenshot; verify non-empty bytes exist on disk."""
-        stamp = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+        stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d_%H%M%S")
         path = self._screenshot_dir / f"shot_{stamp}.png"
         try:
             saved = self._screenshot(path)
             size = Path(saved).stat().st_size
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.capture_screenshot",
                 ok=False,
@@ -208,7 +207,7 @@ class ComputerAgent:
             )
         try:
             description = self._vlm_describe(image, question)
-        except Exception as exc:  # noqa: BLE001 — backend failure becomes a typed error
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.describe_screen",
                 ok=False,
@@ -250,7 +249,7 @@ class ComputerAgent:
         test can substitute a function that records the call."""
         try:
             self._lock_workstation()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.lock_workstation",
                 ok=False,
@@ -273,7 +272,7 @@ class ComputerAgent:
         try:
             image = self._screenshot(self._screenshot_dir / "ocr_input.png")
             text = self._ocr(image)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ActionOutcome(
                 tool="computer.read_screen_text",
                 ok=False,

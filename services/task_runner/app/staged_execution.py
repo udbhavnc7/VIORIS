@@ -28,10 +28,11 @@ import logging
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Callable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -249,9 +250,7 @@ class StagedActionStore:
         removed = []
         with self._lock:
             for stage_id, action in self._actions.items():
-                if action.status in (StageStatus.CANCELLED, StageStatus.UNDONE):
-                    removed.append(stage_id)
-                elif (
+                if action.status in (StageStatus.CANCELLED, StageStatus.UNDONE) or (
                     action.status == StageStatus.EXECUTED
                     and action.staged_at < cutoff
                 ):

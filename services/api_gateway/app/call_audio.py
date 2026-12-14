@@ -8,7 +8,6 @@ and the buffer drains into Whisper.
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 import numpy as np
 
@@ -64,7 +63,7 @@ def float32_to_pcm16_bytes(audio: np.ndarray) -> bytes:
     return (clipped * 32767).astype(np.int16).tobytes()
 
 
-def base64_decode(data: str) -> Optional[np.ndarray]:
+def base64_decode(data: str) -> np.ndarray | None:
     import base64
 
     try:

@@ -1,18 +1,9 @@
 """Smart Home Connector — Home Assistant API wrapper."""
 
-import json
 import os
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import Enum
-from typing import Any, Optional
-
-
-class EntityState(Enum):
-    ON = "on"
-    OFF = "off"
-    UNAVAILABLE = "unavailable"
-    UNKNOWN = "unknown"
+from typing import Any
 
 
 @dataclass
@@ -72,16 +63,16 @@ class HomeAssistantConnector:
     def is_connected(self) -> bool:
         return self._connected
 
-    def get_state(self, entity_id: str) -> Optional[EntityState]:
+    def get_state(self, entity_id: str) -> EntityState | None:
         return self._states.get(entity_id)
 
-    def get_states(self, domain: Optional[str] = None) -> list[EntityState]:
+    def get_states(self, domain: str | None = None) -> list[EntityState]:
         states = list(self._states.values())
         if domain:
             states = [s for s in states if s.entity_id.startswith(f"{domain}.")]
         return states
 
-    def set_state(self, entity_id: str, state: str, attributes: Optional[dict] = None):
+    def set_state(self, entity_id: str, state: str, attributes: dict | None = None):
         existing = self._states.get(entity_id)
         now = datetime.now(UTC).isoformat()
         if existing:
@@ -178,6 +169,6 @@ class HomeAssistantConnector:
             return {"locked": False}
         return {"locked": state.state == "locked"}
 
-    def list_devices(self, domain: Optional[str] = None) -> list[dict]:
+    def list_devices(self, domain: str | None = None) -> list[dict]:
         states = self.get_states(domain)
         return [s.to_dict() for s in states]

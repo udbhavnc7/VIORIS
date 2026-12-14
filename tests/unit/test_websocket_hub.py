@@ -3,10 +3,8 @@
 import asyncio
 import json
 import time
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -51,8 +49,7 @@ def ws2():
 
 # ── imports ──────────────────────────────────────────────────────────────────
 
-from services.api.app.websocket import WSClient, WSMessage, WebSocketHub
-
+from services.api.app.websocket import WebSocketHub, WSMessage
 
 # ── WSMessage ────────────────────────────────────────────────────────────────
 

@@ -18,9 +18,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-logger = logging.getLogger(__name__)
+from packages.shared.data_dir import data_path
 
-PROFILE_DIR = Path("vioris_data/browser_profile")
+logger = logging.getLogger(__name__)
 
 
 class BrowserBackendError(Exception):
@@ -117,7 +117,7 @@ class FakeDriver(BrowserDriver):
 class PlaywrightDriver(BrowserDriver):
     def __init__(self, profile_dir: str | Path | None = None) -> None:
         self._owned_page = None
-        self._profile_dir = Path(profile_dir or PROFILE_DIR)
+        self._profile_dir = Path(profile_dir or data_path("browser_profile"))
         self._pw = None
         self._browser = None
         self._context = None

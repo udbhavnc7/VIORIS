@@ -30,7 +30,9 @@ _gate: ApprovalGate | None = None
 def get_store() -> VectorStore:
     global _store
     if _store is None:
-        _store = VectorStore(Path("vioris_data/knowledge.db"), embedder=OllamaEmbedder())
+        from packages.shared.data_dir import data_path
+
+        _store = VectorStore(data_path("knowledge.db"), embedder=OllamaEmbedder())
     return _store
 
 

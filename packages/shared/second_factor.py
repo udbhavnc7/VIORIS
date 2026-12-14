@@ -22,7 +22,8 @@ import secrets
 import time
 from pathlib import Path
 
-DEFAULT_KEY_PATH = Path("vioris_data/second_factor.key")
+from packages.shared.data_dir import data_path
+
 PROOF_TTL_SECONDS = 120
 
 PIN_FACTOR = "pin"
@@ -31,7 +32,7 @@ _ALLOWED_FACTORS = (PIN_FACTOR, VOICEPRINT_FACTOR)
 
 
 def _key_path(path: str | Path | None = None) -> Path:
-    return Path(path or os.getenv("VIORIS_SECOND_FACTOR_KEY_FILE") or DEFAULT_KEY_PATH)
+    return Path(path or os.getenv("VIORIS_SECOND_FACTOR_KEY_FILE") or data_path("second_factor.key"))
 
 
 def load_or_create_key(path: str | Path | None = None) -> bytes:

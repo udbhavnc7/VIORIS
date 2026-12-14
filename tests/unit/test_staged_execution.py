@@ -6,9 +6,8 @@ import time
 import pytest
 
 from services.task_runner.app.staged_execution import (
-    StageStatus,
-    StagedAction,
     StagedActionStore,
+    StageStatus,
 )
 
 

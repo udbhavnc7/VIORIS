@@ -30,7 +30,6 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -212,7 +211,7 @@ class ExplainabilityEngine:
         if not reasoning_list:
             return f"No reasoning found for task {task_id}."
 
-        parts = [f"Here's why I did what I did for that task:"]
+        parts = ["Here's why I did what I did for that task:"]
         for i, r in enumerate(reasoning_list, 1):
             parts.append(f"\nStep {i} ({r.tool}): {r.chosen_reason}")
             if r.alternatives:

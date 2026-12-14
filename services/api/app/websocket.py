@@ -18,10 +18,10 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
@@ -240,5 +240,5 @@ class WebSocketHub:
             return await asyncio.wait_for(
                 self._message_queue.get(), timeout=timeout
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return None

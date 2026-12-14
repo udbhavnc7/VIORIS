@@ -12,9 +12,6 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from services.api.app.websocket import WSMessage
-from services.api_gateway.app.call_audio import float32_to_pcm16_bytes
-
 from packages.shared.dialogue import CallSessionTrust
 from packages.shared.permission_engine import (
     PermissionEngine,
@@ -31,7 +28,9 @@ from packages.shared.second_factor import (
     verify_with_factor,
 )
 from packages.shared.voiceprint import FakeEncoder, VoiceprintManager
+from services.api.app.websocket import WSMessage
 from services.api_gateway.app import main as gw
+from services.api_gateway.app.call_audio import float32_to_pcm16_bytes
 from services.task_runner.app.api import app as tr_app
 from services.task_runner.app.manager import TaskManager
 
@@ -173,7 +172,7 @@ class TestGatewayProofMinting:
 
 @pytest.fixture
 def tr_client(tmp_path, monkeypatch):
-    import services.task_runner.app.api as api
+    from services.task_runner.app import api
 
     PermissionEngine.reset()
     register_phase2_tools()

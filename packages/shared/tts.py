@@ -117,6 +117,6 @@ class AudioPlayer:
                     return False
                 time.sleep(0.04)
             return not interrupt_check()
-        except Exception as exc:  # noqa: BLE001 — no audio device on CI
+        except Exception as exc:
             logger.warning("audio playback failed (no device?): %s", exc)
             return not interrupt_check()  # treat silence as success

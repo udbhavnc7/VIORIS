@@ -5,7 +5,6 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 # Spoken relationship references are normalised before matching, so "my wife",
 # "the spouse" and "wife" all resolve to the same canonical relationship.
@@ -112,7 +111,7 @@ class Contact:
 class ContactBook:
     """In-memory contact store with fuzzy matching."""
 
-    def __init__(self, contacts: Optional[list[Contact]] = None):
+    def __init__(self, contacts: list[Contact] | None = None):
         self._contacts: list[Contact] = contacts or []
 
     def add(self, contact: Contact):
@@ -134,7 +133,7 @@ class ContactBook:
         scored.sort(key=lambda x: (-x[0], -x[1].priority))
         return [c for _, c in scored]
 
-    def best_match(self, query: str) -> Optional[Contact]:
+    def best_match(self, query: str) -> Contact | None:
         results = self.find(query, threshold=0.5)
         return results[0] if results else None
 

@@ -30,10 +30,8 @@ from typing import Protocol
 from integrations.base import (
     AbstractConnector,
     ConnectorError,
-    ExpiredSessionError,
     OAuthScopes,
     PermissionNotApprovedError,
-    RateLimitError,
 )
 
 PERMISSION_EXPLANATION = (
@@ -202,14 +200,7 @@ class TelephonyConnector(AbstractConnector):
                 "no approved approval exists for this call (task-runner ledger)"
             )
 
-        try:
-            handoff_id = self.transport.open_dialer(contact.phone, script)
-        except RateLimitError:
-            raise
-        except ExpiredSessionError:
-            raise
-        except ConnectorError:
-            raise
+        handoff_id = self.transport.open_dialer(contact.phone, script)
 
         self._vault.save(
             f"{self.service}_calls",

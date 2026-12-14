@@ -32,9 +32,9 @@ _store: MemoryStore | None = None
 def get_store() -> MemoryStore:
     global _store
     if _store is None:
-        from pathlib import Path
+        from packages.shared.data_dir import data_path
 
-        _store = MemoryStore(Path("vioris_data/memory.db"))
+        _store = MemoryStore(data_path("memory.db"))
     return _store
 
 

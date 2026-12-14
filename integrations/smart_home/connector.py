@@ -271,10 +271,7 @@ class SmartHomeConnector(AbstractConnector):
         )
 
     def _find_device(self, hub_ref: str, device_id: str) -> dict:
-        try:
-            raws = self.transport.list_status(hub_ref, category=None)
-        except ConnectorError:
-            raise
+        raws = self.transport.list_status(hub_ref, category=None)
         for r in raws:
             if r.get("device_id") == device_id:
                 return r

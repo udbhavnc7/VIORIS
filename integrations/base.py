@@ -156,7 +156,7 @@ class AbstractConnector(abc.ABC):
         if access:
             try:
                 self.revoke(access)
-            except Exception as exc:  # noqa: BLE001 - revocation is best-effort
+            except Exception as exc:
                 logger.warning("revoke failed for %s: %s", identity, exc)
         self._vault.delete(self.service, identity)
         self._audit(identity, "disconnected", {"connector": self.service, "revoked": True})
