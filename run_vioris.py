@@ -51,6 +51,19 @@ NPM = shutil.which("npm")
 NODE = shutil.which("node")
 
 
+def load_local_env() -> None:
+    """Load the gitignored `.env` without overriding the process environment.
+
+    Local config is optional: when python-dotenv is unavailable, variables set
+    in the shell continue to work exactly as before.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(ROOT / ".env", override=False)
+
+
 @dataclass
 class Service:
     key: str
@@ -275,15 +288,7 @@ def stop_all(services: list[Service]) -> None:
 
 def main() -> int:
     global DATA
-    # Optional local config: `.env` is gitignored, and existing process env
-    # always wins over the file. python-dotenv is already a project dependency;
-    # when it is absent, env vars still work exactly as before.
-    try:
-        from dotenv import load_dotenv
-
-        load_dotenv(ROOT / ".env", override=False)
-    except ImportError:
-        pass
+    load_local_env()
     DATA = Path(
         os.getenv("VIORIS_DATA_DIR") or os.getenv("VIORUS_DATA_DIR") or ROOT / "vioris_data"
     )
