@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
-import { api, formatError, loadSession } from "../lib/api";
+import { api, formatError, isDemoSession, loadSession } from "../lib/api";
 import { relativeTime } from "../lib/format";
 import { usePrefs } from "../state/prefs";
 import { useData } from "../state/store";
@@ -78,6 +78,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
   const [stopping, setStopping] = useState(false);
 
   const session = useMemo(() => loadSession(), []);
+  const demoSession = isDemoSession(session);
   const meta = TITLES[location.pathname] ?? { title: "Vioris", sub: "" };
   const online = Boolean(health?.status === "ok" || health?.status === "healthy");
   const criticalCount = approvals.length;
@@ -167,7 +168,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           <div className="sidebar-status">
             <LiveDot live={online} />
             <div>
-              <strong>{online ? "Gateway online" : "Gateway offline"}</strong>
+              <strong>{demoSession ? "Browser demo" : online ? "Gateway online" : "Gateway offline"}</strong>
               <span>{health ? `${health.tools_registered} tools in the frozen registry` : "No health signal yet"}</span>
             </div>
           </div>
@@ -177,15 +178,15 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
               {chainOk === null ? "Chain unchecked" : chainOk ? "Chain verified" : "Chain broken"}
             </span>
             <span className="mini-chip">
-              <Icon name="wifi" size={12} />
-              Local only
+              <Icon name={demoSession ? "spark" : "wifi"} size={12} />
+              {demoSession ? "Demo sandbox" : "Local only"}
             </span>
           </div>
           <button type="button" className="sidebar-device" onClick={() => setSignOutOpen(true)}>
             <span className="device-avatar">{session?.name?.slice(0, 1).toUpperCase() ?? "V"}</span>
             <span className="device-copy">
               <strong>{session?.name ?? "This browser"}</strong>
-              <em>Paired device</em>
+              <em>{demoSession ? "Interactive preview" : "Paired device"}</em>
             </span>
             <Icon name="logout" size={15} />
           </button>
@@ -260,7 +261,10 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
 
         <footer className="app-footer">
           <span>
-            <Icon name="lock" size={12} /> Local-first · nothing leaves this machine by default
+            <Icon name={demoSession ? "spark" : "lock"} size={12} />{" "}
+            {demoSession
+              ? "Browser demo · simulated locally in this tab (no gateway)"
+              : "Local-first · nothing leaves this machine by default"}
           </span>
           <span>Observe broadly. Act narrowly. Never act invisibly.</span>
           <span className="footer-sync">
@@ -291,16 +295,17 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
 
       <ConfirmDialog
         open={signOutOpen}
-        title="Unpair this browser?"
+        title={demoSession ? "Leave interactive demo?" : "Unpair this browser?"}
         body={
           <div className="confirm-copy">
             <p>
-              The device key stored in this browser will be discarded. You can pair again from this
-              machine at any time. The gateway keeps its own device registry.
+              {demoSession
+                ? "You will return to the pairing gate, where you can connect a real local gateway or restart the browser demo."
+                : "The device key stored in this browser will be discarded. You can pair again from this machine at any time. The gateway keeps its own device registry."}
             </p>
           </div>
         }
-        confirmLabel="Unpair"
+        confirmLabel={demoSession ? "Leave demo" : "Unpair"}
         tone="primary"
         onCancel={() => setSignOutOpen(false)}
         onConfirm={onSignOut}

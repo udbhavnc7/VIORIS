@@ -2,9 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import {
   api,
+  enterDemoSession,
   formatError,
+  getGatewayUrl,
+  isStaticDeployment,
   loadSession,
   pairBrowser,
+  setGatewayUrl,
   type GatewayHealth,
   type Session,
 } from "../lib/api";
@@ -38,13 +42,18 @@ export function Pair({ onPaired }: { onPaired: (session: Session) => void }) {
     if (existing?.name) return existing.name;
     return "This browser";
   });
+  const [gatewayInput, setGatewayInput] = useState(() => getGatewayUrl());
+  const [showGatewayInput, setShowGatewayInput] = useState(() => isStaticDeployment() || Boolean(getGatewayUrl()));
   const [health, setHealth] = useState<GatewayHealth | null>(null);
   const [probeState, setProbeState] = useState<"checking" | "online" | "offline">("checking");
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const probe = useCallback(async () => {
+  const probe = useCallback(async (overrideUrl?: string) => {
+    if (overrideUrl !== undefined) {
+      setGatewayUrl(overrideUrl);
+    }
     setProbeState("checking");
     try {
       const next = await api.health();
@@ -55,6 +64,11 @@ export function Pair({ onPaired }: { onPaired: (session: Session) => void }) {
       setProbeState("offline");
     }
   }, []);
+
+  const launchDemo = () => {
+    const demoSession = enterDemoSession("Browser demo");
+    onPaired(demoSession);
+  };
 
   useEffect(() => {
     void probe();
@@ -183,6 +197,26 @@ export function Pair({ onPaired }: { onPaired: (session: Session) => void }) {
               Shown in the device registry and in the audit chain. Pick something you will recognize.
             </p>
 
+            {showGatewayInput ? (
+              <>
+                <label htmlFor="gateway-url">Gateway URL (optional)</label>
+                <div className="input-with-icon">
+                  <Icon name="wifi" size={16} />
+                  <input
+                    id="gateway-url"
+                    value={gatewayInput}
+                    onChange={(event) => setGatewayInput(event.target.value)}
+                    placeholder="Same-origin proxy, or e.g. http://127.0.0.1:8420"
+                    autoComplete="off"
+                    disabled={busy}
+                  />
+                </div>
+                <p className="fine-print">
+                  Leave blank on the local UI host, or point to a local/Tailscale gateway.
+                </p>
+              </>
+            ) : null}
+
             {step ? (
               <div className="pair-progress" role="status">
                 {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="check" size={14} />}
@@ -206,8 +240,8 @@ export function Pair({ onPaired }: { onPaired: (session: Session) => void }) {
                 <div>
                   <strong>The local gateway is not answering</strong>
                   <span>
-                    Start it from the project root with <code>python run_vioris.py</code>, then try
-                    again. This page talks to nothing on the internet.
+                    Start it from the project root with <code>python run_vioris.py</code>, or try the
+                    standalone browser demo below.
                   </span>
                 </div>
               </div>
@@ -224,13 +258,35 @@ export function Pair({ onPaired }: { onPaired: (session: Session) => void }) {
 
             <button
               type="button"
+              className={`btn ${offline ? "btn-primary" : "btn-ghost"} btn-wide`}
+              onClick={launchDemo}
+              disabled={busy}
+            >
+              <Icon name="spark" size={14} />
+              <span>Explore interactive demo</span>
+            </button>
+
+            <button
+              type="button"
               className="btn btn-ghost btn-wide"
-              onClick={() => void probe()}
+              onClick={() => void probe(showGatewayInput ? gatewayInput : undefined)}
               disabled={busy}
             >
               <Icon name="refresh" size={14} />
               <span>Check the gateway again</span>
             </button>
+
+            {!showGatewayInput ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-wide"
+                onClick={() => setShowGatewayInput(true)}
+                disabled={busy}
+              >
+                <Icon name="wifi" size={14} />
+                <span>Use custom gateway URL</span>
+              </button>
+            ) : null}
           </form>
 
           <p className="pair-footnote">

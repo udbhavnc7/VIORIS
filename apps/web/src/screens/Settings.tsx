@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { formatError, loadSession } from "../lib/api";
+import { formatError, isDemoSession, loadSession } from "../lib/api";
+import { resetDemoState } from "../lib/demo";
 import { Icon, type IconName } from "../components/Icon";
 import { ConfirmDialog } from "../components/Modal";
 import { PageHeader, SectionHead } from "../components/EmptyState";
@@ -110,10 +111,11 @@ function Fact({
 export function Settings({ onSignOut }: { onSignOut: () => void }) {
   usePageTitle("Settings");
   const { prefs, update, reducedMotion } = usePrefs();
-  const { system, health, chainOk } = useData();
+  const { system, health, chainOk, refreshAll } = useData();
   const { push } = useToast();
   const [signOutOpen, setSignOutOpen] = useState(false);
   const session = loadSession();
+  const demoSession = isDemoSession(session);
 
   const criticalLocked = system?.critical_actions !== "unlocked";
   const demoMode = Boolean(system?.demo_mode ?? health?.pairing_enabled === false);
@@ -130,10 +132,26 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
         title="Settings"
         intro="Local preferences, the security posture that is actually in force, and the services this interface is allowed to reach."
         actions={
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSignOutOpen(true)}>
-            <Icon name="logout" size={14} />
-            <span>Unpair this browser</span>
-          </button>
+          <div className="page-actions">
+            {demoSession ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  resetDemoState();
+                  void refreshAll();
+                  push({ title: "Demo state reset", message: "Seeded sample tasks and audit chain restored.", tone: "ok" });
+                }}
+              >
+                <Icon name="refresh" size={14} />
+                <span>Reset demo</span>
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSignOutOpen(true)}>
+              <Icon name="logout" size={14} />
+              <span>{demoSession ? "Connect real gateway" : "Unpair this browser"}</span>
+            </button>
+          </div>
         }
       />
 
@@ -226,7 +244,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
               let stateLabel = "Unknown";
               if (row.key === "gateway") {
                 state = health?.status === "ok" || health?.status === "healthy" ? "ok" : "warn";
-                stateLabel = state === "ok" ? "Online" : "Offline";
+                stateLabel = demoSession ? "Browser sandbox" : state === "ok" ? "Online" : "Offline";
               } else {
                 const probe =
                   row.key === "task runner"
@@ -238,10 +256,10 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
                         : undefined;
                 if (probe) {
                   state = probe.reachable ? "ok" : "warn";
-                  stateLabel = probe.reachable ? "Reachable" : "No answer";
+                  stateLabel = demoSession ? "Simulated" : probe.reachable ? "Reachable" : "No answer";
                 } else if (row.key === "ui") {
                   state = "ok";
-                  stateLabel = "Serving this page";
+                  stateLabel = demoSession ? "Static Pages host" : "Serving this page";
                 } else if (row.key === "connectors") {
                   state = demoMode ? "ok" : "muted";
                   stateLabel = demoMode ? "Demo data on" : "Optional";
@@ -292,7 +310,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
           <div className="button-row">
             <button type="button" className="btn btn-ghost" onClick={() => setSignOutOpen(true)}>
               <Icon name="logout" size={14} />
-              <span>Unpair</span>
+              <span>{demoSession ? "Leave demo" : "Unpair"}</span>
             </button>
           </div>
         </section>
@@ -333,17 +351,18 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
 
       <ConfirmDialog
         open={signOutOpen}
-        title="Unpair this browser?"
+        title={demoSession ? "Leave interactive demo?" : "Unpair this browser?"}
         body={
           <div className="confirm-copy">
             <p>
-              The device key in this browser will be discarded. The gateway keeps its own device
-              registry, so you can pair again from this machine — or revoke it from Devices.
+              {demoSession
+                ? "You will return to the pairing screen, where you can connect a real local gateway or restart the browser demo."
+                : "The device key in this browser will be discarded. The gateway keeps its own device registry, so you can pair again from this machine — or revoke it from Devices."}
             </p>
             <p className="fine-print">This does not stop running tasks.</p>
           </div>
         }
-        confirmLabel="Unpair"
+        confirmLabel={demoSession ? "Leave demo" : "Unpair"}
         tone="primary"
         onCancel={() => setSignOutOpen(false)}
         onConfirm={() => {

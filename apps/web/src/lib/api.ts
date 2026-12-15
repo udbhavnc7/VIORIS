@@ -1,5 +1,7 @@
 /** Typed client for the authenticated gateway, reached through the local UI host. */
 
+import { demoApi, resetDemoState } from "./demo";
+
 export type RiskTier = "observe" | "prepare" | "execute" | "critical";
 
 export type TaskStatus =
@@ -178,6 +180,7 @@ export interface Session {
   deviceId: string;
   name: string;
   createdAt: string;
+  mode?: "gateway" | "demo";
 }
 
 export interface PairingOffer {
@@ -225,6 +228,66 @@ export interface CreateCallTriggerInput {
 }
 
 const SESSION_KEY = "vioris.session.v1";
+const GATEWAY_KEY = "vioris.gateway.v1";
+const DEMO_OPTOUT_KEY = "vioris.demo_optout";
+
+export function isStaticDeployment(): boolean {
+  if (import.meta.env.VITE_DEMO_DEFAULT === "1") return true;
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".github.io")) return true;
+  return false;
+}
+
+export function getGatewayUrl(): string {
+  try {
+    return (localStorage.getItem(GATEWAY_KEY) ?? "").trim().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+export function setGatewayUrl(url: string): void {
+  const normalized = url.trim().replace(/\/+$/, "");
+  if (!normalized) {
+    localStorage.removeItem(GATEWAY_KEY);
+    return;
+  }
+  localStorage.setItem(GATEWAY_KEY, normalized);
+}
+
+export function isDemoSession(session: Session | null = loadSession()): boolean {
+  return session?.mode === "demo";
+}
+
+export function hasDemoOptOut(): boolean {
+  try {
+    return sessionStorage.getItem(DEMO_OPTOUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDemoOptOut(value: boolean): void {
+  try {
+    if (value) sessionStorage.setItem(DEMO_OPTOUT_KEY, "1");
+    else sessionStorage.removeItem(DEMO_OPTOUT_KEY);
+  } catch {
+    /* ignore storage limits */
+  }
+}
+
+export function enterDemoSession(name = "Browser demo"): Session {
+  resetDemoState();
+  setDemoOptOut(false);
+  const session: Session = {
+    jwt: "demo-session",
+    deviceId: "dev_demo_browser",
+    name,
+    createdAt: new Date().toISOString(),
+    mode: "demo",
+  };
+  saveSession(session);
+  return session;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -283,9 +346,11 @@ async function request<T>(
   options: { method?: string; body?: unknown; auth?: boolean; headers?: Record<string, string> } = {},
 ): Promise<T> {
   const { method = "GET", body, auth = true, headers = {} } = options;
+  const base = getGatewayUrl();
+  const target = base ? `${base}${path}` : path;
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(target, {
       method,
       headers: {
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
@@ -295,7 +360,7 @@ async function request<T>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "The local UI host is not reachable.");
+    throw new ApiError(0, base ? `Gateway at ${base} is not reachable.` : "The local UI host is not reachable.");
   }
 
   if (response.status === 401 && auth) {
@@ -334,113 +399,187 @@ export async function pairBrowser(name: string, onProgress?: (step: string) => v
     deviceId: offer.device_id,
     name,
     createdAt: new Date().toISOString(),
+    mode: "gateway",
   };
+  setDemoOptOut(false);
   saveSession(session);
   return session;
 }
 
 export async function createPairingOffer(name: string): Promise<PairingOffer> {
+  if (isDemoSession()) {
+    return {
+      device_id: "dev_demo_invite",
+      pairing_token: "demo-one-time-token",
+      expires_at: Math.floor(Date.now() / 1000) + 600,
+    };
+  }
   return request<PairingOffer>("/auth/device/pair", { method: "POST", body: { name } });
 }
 
 export const api = {
-  health: () => request<GatewayHealth>("/health", { auth: false }),
+  health: () => (isDemoSession() ? demoApi.health() : request<GatewayHealth>("/health", { auth: false })),
 
-  tasks: async () => (await request<{ tasks: Task[] }>("/v1/tasks")).tasks ?? [],
-  task: async (id: string) => (await request<{ task: Task }>(`/v1/tasks/${id}`)).task,
+  tasks: async () =>
+    isDemoSession() ? demoApi.tasks() : (await request<{ tasks: Task[] }>("/v1/tasks")).tasks ?? [],
+  task: async (id: string) =>
+    isDemoSession() ? demoApi.task(id) : (await request<{ task: Task }>(`/v1/tasks/${id}`)).task,
   createTask: (text: string) =>
-    request<{
-      task: Task | null;
-      task_id: string | null;
-      blocked_tools?: unknown[];
-      killed?: boolean;
-      stopped?: string[];
-    }>("/v1/tasks", {
-      method: "POST",
-      body: { request: text, start: true, auto_run: true },
-    }),
+    isDemoSession()
+      ? demoApi.createTask(text)
+      : request<{
+          task: Task | null;
+          task_id: string | null;
+          blocked_tools?: unknown[];
+          killed?: boolean;
+          stopped?: string[];
+        }>("/v1/tasks", {
+          method: "POST",
+          body: { request: text, start: true, auto_run: true },
+        }),
   runTask: (id: string) =>
-    request<{ task: Task }>(`/v1/tasks/${id}/run`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.runTask(id)
+      : request<{ task: Task }>(`/v1/tasks/${id}/run`, { method: "POST" }),
   pauseTask: (id: string) =>
-    request<{ task: Task }>(`/v1/tasks/${id}/pause`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.pauseTask(id)
+      : request<{ task: Task }>(`/v1/tasks/${id}/pause`, { method: "POST" }),
   resumeTask: (id: string) =>
-    request<{ task: Task }>(`/v1/tasks/${id}/resume`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.resumeTask(id)
+      : request<{ task: Task }>(`/v1/tasks/${id}/resume`, { method: "POST" }),
   cancelTask: (id: string) =>
-    request<{ task: Task }>(`/v1/tasks/${id}/cancel`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.cancelTask(id)
+      : request<{ task: Task }>(`/v1/tasks/${id}/cancel`, { method: "POST" }),
   retryStep: (taskId: string, stepId: string) =>
-    request<{ task: Task }>(`/v1/tasks/${taskId}/retry/${stepId}`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.retryStep(taskId, stepId)
+      : request<{ task: Task }>(`/v1/tasks/${taskId}/retry/${stepId}`, { method: "POST" }),
 
   explainTask: async (id: string) =>
-    (await request<{ explanation: TaskExplanation }>(`/v1/tasks/${id}/explain`)).explanation,
+    isDemoSession()
+      ? demoApi.explainTask(id)
+      : (await request<{ explanation: TaskExplanation }>(`/v1/tasks/${id}/explain`)).explanation,
   explainStep: async (taskId: string, stepId: string) =>
-    (await request<{ explanation: StepReasoning & { explanation: string } }>(
-      `/v1/tasks/${taskId}/steps/${stepId}/explain`,
-    )).explanation,
+    isDemoSession()
+      ? demoApi.explainStep(taskId, stepId)
+      : (await request<{ explanation: StepReasoning & { explanation: string } }>(
+          `/v1/tasks/${taskId}/steps/${stepId}/explain`,
+        )).explanation,
   askWhy: (query: string) =>
-    request<WhyAnswer>("/v1/explain", { method: "POST", body: { query } }),
+    isDemoSession()
+      ? demoApi.askWhy(query)
+      : request<WhyAnswer>("/v1/explain", { method: "POST", body: { query } }),
   recentReasoning: async () =>
-    (await request<{ reasoning: StepReasoning[] }>("/v1/explain/recent")).reasoning ?? [],
+    isDemoSession()
+      ? demoApi.recentReasoning()
+      : (await request<{ reasoning: StepReasoning[] }>("/v1/explain/recent")).reasoning ?? [],
 
   approvals: async () =>
-    (await request<{ approvals: Approval[] }>("/v1/approvals")).approvals ?? [],
+    isDemoSession()
+      ? demoApi.approvals()
+      : (await request<{ approvals: Approval[] }>("/v1/approvals")).approvals ?? [],
   approve: (id: string, pin?: string) =>
-    request<Record<string, unknown>>(`/v1/approvals/${id}/approve`, {
-      method: "POST",
-      body: pin ? { pin } : {},
-    }),
+    isDemoSession()
+      ? demoApi.approve(id, pin)
+      : request<Record<string, unknown>>(`/v1/approvals/${id}/approve`, {
+          method: "POST",
+          body: pin ? { pin } : {},
+        }),
   reject: (id: string) =>
-    request<Record<string, unknown>>(`/v1/approvals/${id}/reject`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.reject(id)
+      : request<Record<string, unknown>>(`/v1/approvals/${id}/reject`, { method: "POST" }),
   stages: async () =>
-    (await request<{ stages: Stage[] }>("/v1/stages")).stages ?? [],
+    isDemoSession()
+      ? demoApi.stages()
+      : (await request<{ stages: Stage[] }>("/v1/stages")).stages ?? [],
   cancelStage: (id: string) =>
-    request<Record<string, unknown>>(`/v1/stages/${id}/cancel`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.cancelStage(id)
+      : request<Record<string, unknown>>(`/v1/stages/${id}/cancel`, { method: "POST" }),
   undoStage: (id: string) =>
-    request<Record<string, unknown>>(`/v1/stages/${id}/undo`, { method: "POST" }),
-  stopEverything: () => request<Record<string, unknown>>("/v1/stop", { method: "POST" }),
+    isDemoSession()
+      ? demoApi.undoStage(id)
+      : request<Record<string, unknown>>(`/v1/stages/${id}/undo`, { method: "POST" }),
+  stopEverything: () =>
+    isDemoSession() ? demoApi.stopEverything() : request<Record<string, unknown>>("/v1/stop", { method: "POST" }),
 
   activity: () =>
-    request<{ events: AuditEvent[]; chain_ok: boolean }>("/v1/activity"),
+    isDemoSession()
+      ? demoApi.activity()
+      : request<{ events: AuditEvent[]; chain_ok: boolean }>("/v1/activity"),
 
-  memory: async () => (await request<{ memories: MemoryItem[] }>("/v1/memory")).memories ?? [],
+  memory: async () =>
+    isDemoSession()
+      ? demoApi.memory()
+      : (await request<{ memories: MemoryItem[] }>("/v1/memory")).memories ?? [],
   remember: (body: {
     category: string;
     content: string;
     source: string;
     user_opted_in: boolean;
     confidence?: number;
-  }) => request<{ memory: MemoryItem }>("/v1/memory", { method: "POST", body }),
+  }) =>
+    isDemoSession()
+      ? demoApi.remember(body)
+      : request<{ memory: MemoryItem }>("/v1/memory", { method: "POST", body }),
   correctMemory: (id: string, body: { content: string; category?: string }) =>
-    request<{ memory: MemoryItem }>(`/v1/memory/correct/${id}`, { method: "POST", body }),
-  forget: (id: string) => request<Record<string, unknown>>(`/v1/memory/${id}`, { method: "DELETE" }),
+    isDemoSession()
+      ? demoApi.correctMemory(id, body)
+      : request<{ memory: MemoryItem }>(`/v1/memory/correct/${id}`, { method: "POST", body }),
+  forget: (id: string) =>
+    isDemoSession()
+      ? demoApi.forget(id)
+      : request<Record<string, unknown>>(`/v1/memory/${id}`, { method: "DELETE" }),
 
-  connections: () => request<ConnectionsResponse>("/v1/connections"),
-  systemStatus: () => request<SystemStatus>("/v1/system/status"),
+  connections: () =>
+    isDemoSession() ? demoApi.connections() : request<ConnectionsResponse>("/v1/connections"),
+  systemStatus: () =>
+    isDemoSession() ? demoApi.systemStatus() : request<SystemStatus>("/v1/system/status"),
 
-  devices: () => request<Device[]>("/devices"),
+  devices: () => (isDemoSession() ? demoApi.devices() : request<Device[]>("/devices")),
   revokeDevice: (id: string) =>
-    request<{ revoked: boolean }>(`/devices/${id}/revoke`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.revokeDevice(id)
+      : request<{ revoked: boolean }>(`/devices/${id}/revoke`, { method: "POST" }),
   connectedDevices: () =>
-    request<{ phones: number; laptops: number; total: number }>("/v1/devices/connected"),
+    isDemoSession()
+      ? demoApi.connectedDevices()
+      : request<{ phones: number; laptops: number; total: number }>("/v1/devices/connected"),
 
   remoteSession: async () =>
-    (await request<{ session: RemoteSession | null }>("/v1/remote/session")).session,
+    isDemoSession()
+      ? demoApi.remoteSession()
+      : (await request<{ session: RemoteSession | null }>("/v1/remote/session")).session,
   startRemote: (name: string, timeoutMinutes: number) =>
-    request<{ task: string; note: string }>("/v1/remote/start", {
-      method: "POST",
-      body: { name, timeout_minutes: timeoutMinutes },
-    }),
-  endRemote: () => request<Record<string, unknown>>("/v1/remote/end", { method: "POST" }),
-  lockRemote: () => request<Record<string, unknown>>("/v1/remote/lock", { method: "POST" }),
+    isDemoSession()
+      ? demoApi.startRemote(name, timeoutMinutes)
+      : request<{ task: string; note: string }>("/v1/remote/start", {
+          method: "POST",
+          body: { name, timeout_minutes: timeoutMinutes },
+        }),
+  endRemote: () =>
+    isDemoSession() ? demoApi.endRemote() : request<Record<string, unknown>>("/v1/remote/end", { method: "POST" }),
+  lockRemote: () =>
+    isDemoSession() ? demoApi.lockRemote() : request<Record<string, unknown>>("/v1/remote/lock", { method: "POST" }),
   remoteInput: (body: {
     session_id: string;
     action: string;
     text?: string;
     x?: number;
     y?: number;
-  }) => request<Record<string, unknown>>("/v1/remote/input", { method: "POST", body }),
+  }) =>
+    isDemoSession()
+      ? demoApi.remoteInput(body)
+      : request<Record<string, unknown>>("/v1/remote/input", { method: "POST", body }),
 
   async screenshot(): Promise<string> {
-    const response = await fetch("/v1/remote/screenshot", { headers: authHeaders() });
+    if (isDemoSession()) return demoApi.screenshot();
+    const base = getGatewayUrl();
+    const response = await fetch(`${base}/v1/remote/screenshot`, { headers: authHeaders() });
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
       throw new ApiError(response.status, detailFrom(payload, `HTTP ${response.status}`));
@@ -449,34 +588,49 @@ export const api = {
     return URL.createObjectURL(blob);
   },
 
-  calls: async () => (await request<{ calls: CallSession[] }>("/v1/calls")).calls ?? [],
+  calls: async () =>
+    isDemoSession() ? demoApi.calls() : (await request<{ calls: CallSession[] }>("/v1/calls")).calls ?? [],
   triggerCall: (demo = true) =>
-    request<{ call_id: string | null; status: string; note: string }>("/v1/call/trigger", {
-      method: "POST",
-      body: { force: true, demo },
-    }),
+    isDemoSession()
+      ? demoApi.triggerCall()
+      : request<{ call_id: string | null; status: string; note: string }>("/v1/call/trigger", {
+          method: "POST",
+          body: { force: true, demo },
+        }),
   callTriggers: async () =>
-    (await request<{ triggers: CallTrigger[] }>("/v1/call/triggers")).triggers ?? [],
+    isDemoSession()
+      ? demoApi.callTriggers()
+      : (await request<{ triggers: CallTrigger[] }>("/v1/call/triggers")).triggers ?? [],
   createCallTrigger: (input: CreateCallTriggerInput) =>
-    request<{ trigger: CallTrigger }>("/v1/call/triggers", {
-      method: "POST",
-      body: input,
-    }),
+    isDemoSession()
+      ? demoApi.createCallTrigger(input)
+      : request<{ trigger: CallTrigger }>("/v1/call/triggers", {
+          method: "POST",
+          body: input,
+        }),
   deleteCallTrigger: (id: string) =>
-    request<{ trigger_id: string; deleted: boolean }>(`/v1/call/triggers/${id}`, {
-      method: "DELETE",
-    }),
+    isDemoSession()
+      ? demoApi.deleteCallTrigger(id)
+      : request<{ trigger_id: string; deleted: boolean }>(`/v1/call/triggers/${id}`, {
+          method: "DELETE",
+        }),
   speakCall: (id: string) =>
-    request<{ spoken_text?: string; status: string }>(`/v1/call/${id}/speak`, { method: "POST" }),
+    isDemoSession()
+      ? demoApi.speakCall(id)
+      : request<{ spoken_text?: string; status: string }>(`/v1/call/${id}/speak`, { method: "POST" }),
   callMessage: (id: string, text: string) =>
-    request<{ response_text?: string; action?: unknown; digest_status?: string }>(
-      `/v1/call/${id}/message`,
-      { method: "POST", body: { text } },
-    ),
+    isDemoSession()
+      ? demoApi.callMessage(id, text)
+      : request<{ response_text?: string; action?: unknown; digest_status?: string }>(
+          `/v1/call/${id}/message`,
+          { method: "POST", body: { text } },
+        ),
   callStatus: (id: string) =>
-    request<{ status: string; turns: number; items_count: number; pending_actions: number }>(
-      `/v1/call/${id}/status`,
-    ),
+    isDemoSession()
+      ? demoApi.callStatus(id)
+      : request<{ status: string; turns: number; items_count: number; pending_actions: number }>(
+          `/v1/call/${id}/status`,
+        ),
 };
 
 export function formatError(error: unknown): string {

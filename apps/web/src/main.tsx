@@ -16,7 +16,7 @@ createRoot(container).render(
   <StrictMode>
     <PrefsProvider>
       <ToastProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <App />
         </BrowserRouter>
       </ToastProvider>

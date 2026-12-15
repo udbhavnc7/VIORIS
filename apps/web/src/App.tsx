@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import { clearSession, loadSession, type Session } from "./lib/api";
+import {
+  clearSession,
+  enterDemoSession,
+  hasDemoOptOut,
+  isDemoSession,
+  isStaticDeployment,
+  loadSession,
+  setDemoOptOut,
+  type Session,
+} from "./lib/api";
 import { ShellWithDrawer } from "./components/AppShell";
 import { usePrefs } from "./state/prefs";
 import { DataProvider } from "./state/store";
@@ -19,9 +28,18 @@ import { Workflows } from "./screens/Workflows";
 
 export function App() {
   const { prefs } = usePrefs();
-  const [session, setSession] = useState<Session | null>(() => loadSession());
+  const [session, setSession] = useState<Session | null>(() => {
+    const existing = loadSession();
+    if (existing) return existing;
+    if (isStaticDeployment() && !hasDemoOptOut()) {
+      return enterDemoSession("Browser demo");
+    }
+    return null;
+  });
 
   const signOut = useCallback(() => {
+    const wasDemo = isDemoSession(loadSession());
+    if (wasDemo) setDemoOptOut(true);
     clearSession();
     setSession(null);
   }, []);

@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 const gateway = process.env.VIORIS_GATEWAY_URL ?? "http://127.0.0.1:8420";
 
 export default defineConfig({
+  base: process.env.VITE_BASE ?? "/",
   plugins: [react()],
   server: {
     port: Number(process.env.VIORIS_UI_PORT ?? 5173),
