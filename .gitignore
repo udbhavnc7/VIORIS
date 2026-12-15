@@ -37,6 +37,7 @@ vioris_data/*.db
 vioris_data/routine_settings.json
 # OAuth client credentials are machine secrets, never source.
 vioris_data/gmail_credentials.json
+vioris_data/calendar_credentials.json
 # A linked WhatsApp Web Chromium profile holds session cookies — never source.
 vioris_data/whatsapp_profile/
 

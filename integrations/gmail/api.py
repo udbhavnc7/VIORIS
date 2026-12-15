@@ -13,8 +13,6 @@ Run:
 
 from __future__ import annotations
 
-import json
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from html import escape
@@ -26,6 +24,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from packages.shared.data_dir import data_dir
+from packages.shared.oauth_credentials import resolve_oauth_credentials
 from packages.shared.permission_engine import (
     PermissionEngine,
     UnknownToolError,
@@ -59,28 +58,11 @@ def _data_dir() -> Path:
 
 
 def _credentials() -> tuple[str, str]:
-    """Resolve Google OAuth credentials. VIORIS_ is canonical; VIORUS_ is
-    accepted so older local setups keep working. As a chat-safe alternative,
-    credentials can live in vioris_data/gmail_credentials.json, which is
-    gitignored. Values never enter logs or responses."""
-    client_id = os.getenv("VIORIS_GMAIL_CLIENT_ID") or os.getenv(
-        "VIORUS_GMAIL_CLIENT_ID", ""
-    )
-    client_secret = os.getenv("VIORIS_GMAIL_CLIENT_SECRET") or os.getenv(
-        "VIORUS_GMAIL_CLIENT_SECRET", ""
-    )
-    if client_id and client_secret:
-        return client_id, client_secret
-    cred_file = _data_dir() / "gmail_credentials.json"
-    if cred_file.exists():
-        try:
-            data = json.loads(cred_file.read_text("utf-8"))
-            client_id = client_id or str(data.get("client_id", ""))
-            client_secret = client_secret or str(data.get("client_secret", ""))
-        except (OSError, ValueError):
-            # Corrupt or unreadable file fails closed: empty credentials.
-            pass
-    return client_id, client_secret
+    """Resolve Google OAuth credentials (env wins, gitignored file fallback).
+
+    Shared with the Calendar connector through ``resolve_oauth_credentials``.
+    Values never enter logs or responses."""
+    return resolve_oauth_credentials("gmail", _data_dir())
 
 
 _vault: TokenVault | None = None

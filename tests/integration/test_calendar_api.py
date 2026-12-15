@@ -8,9 +8,12 @@ unregistered.
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import integrations.calendar.api as cal_api
@@ -20,6 +23,8 @@ from packages.shared.permission_engine import (
     RiskTier,
     register_phase6_connector_tools,
 )
+
+_ORIGINAL_GET_CONNECTOR = cal_api.get_connector
 
 
 def _make_client(transport: MockCalendarTransport) -> TestClient:
@@ -122,3 +127,110 @@ def test_health_reports_registration() -> None:
         assert resp.json()["calendar_read_upcoming_observed"] is True
     finally:
         client.__exit__(None, None, None)
+
+
+# ── real-account wiring: OAuth callback + credential resolution ──────────────
+
+
+def test_oauth_callback_completes_connection_and_hides_secrets() -> None:
+    transport = MockCalendarTransport()
+    transport._auth_scope = "https://www.googleapis.com/auth/calendar.readonly"
+    client = _make_client(transport)
+    try:
+        start = client.post("/connect/start", json={})
+        assert start.status_code == 200
+        assert start.json()["scopes"] == "read"
+        state = start.json()["state"]
+
+        callback = client.get(f"/oauth/authorized?state={state}&code=mockcode")
+        assert callback.status_code == 200
+        assert "Calendar connected" in callback.text
+        assert "mock-user@gmail.com" in callback.text
+        assert "read-only" in callback.text.lower()
+        assert "mockcode" not in callback.text
+        assert "client_secret" not in callback.text.lower()
+
+        assert client.get("/accounts").json()[0]["account"] == "mock-user@gmail.com"
+        assert client.get("/digest").status_code == 200
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_oauth_callback_reports_provider_error_honestly() -> None:
+    client = _make_client(MockCalendarTransport())
+    try:
+        callback = client.get("/oauth/authorized?error=access_denied")
+        assert callback.status_code == 200
+        assert "not connected" in callback.text
+        assert "access_denied" in callback.text
+        assert client.get("/accounts").json() == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_oauth_callback_rejects_missing_or_unknown_state() -> None:
+    client = _make_client(MockCalendarTransport())
+    try:
+        assert client.get("/oauth/authorized").status_code == 400
+        assert client.get("/oauth/authorized?code=only-code").status_code == 400
+        assert client.get("/oauth/authorized?state=only-state").status_code == 400
+        unknown = client.get("/oauth/authorized?state=unknown&code=c")
+        assert unknown.status_code == 400
+        assert "not connected" in unknown.text
+        assert client.get("/accounts").json() == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+def _clear_calendar_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (
+        "VIORIS_CALENDAR_CLIENT_ID",
+        "VIORIS_CALENDAR_CLIENT_SECRET",
+        "VIORUS_CALENDAR_CLIENT_ID",
+        "VIORUS_CALENDAR_CLIENT_SECRET",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_credentials_prefer_vioris_env_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    _clear_calendar_env(monkeypatch)
+    monkeypatch.setenv("VIORIS_CALENDAR_CLIENT_ID", "canonical-id")
+    monkeypatch.setenv("VIORIS_CALENDAR_CLIENT_SECRET", "canonical-secret")
+    monkeypatch.setenv("VIORUS_CALENDAR_CLIENT_ID", "legacy-id")
+    monkeypatch.setenv("VIORUS_CALENDAR_CLIENT_SECRET", "legacy-secret")
+    assert cal_api._credentials() == ("canonical-id", "canonical-secret")
+
+
+def test_credentials_fall_back_to_gitignored_file(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    _clear_calendar_env(monkeypatch)
+    monkeypatch.setenv("VIORIS_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("VIORUS_DATA_DIR", raising=False)
+    (tmp_path / "calendar_credentials.json").write_text(
+        json.dumps({"client_id": "file-id", "client_secret": "file-secret"}),
+        encoding="utf-8",
+    )
+    assert cal_api._credentials() == ("file-id", "file-secret")
+
+
+def test_corrupt_credentials_file_fails_closed(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    _clear_calendar_env(monkeypatch)
+    monkeypatch.setenv("VIORIS_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("VIORUS_DATA_DIR", raising=False)
+    (tmp_path / "calendar_credentials.json").write_text("{not json", encoding="utf-8")
+    assert cal_api._credentials() == ("", "")
+
+
+def test_missing_credentials_stop_connector_with_503(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    _clear_calendar_env(monkeypatch)
+    monkeypatch.setenv("VIORIS_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("VIORUS_DATA_DIR", raising=False)
+    monkeypatch.setattr(cal_api, "get_connector", _ORIGINAL_GET_CONNECTOR)
+    monkeypatch.setattr(cal_api, "_connector", None)
+    with pytest.raises(HTTPException) as exc:
+        cal_api.get_connector()
+    assert exc.value.status_code == 503
+    assert "not configured" in exc.value.detail
+    with TestClient(cal_api.app) as client:
+        assert client.post("/connect/start", json={}).status_code == 503

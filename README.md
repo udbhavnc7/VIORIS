@@ -31,6 +31,7 @@ python run_vioris.py --no-agent             # skip the computer agent
 python run_vioris.py --critical-pin 1234    # allow Critical steps for this run
 python run_vioris.py --no-ui                # backend only
 python run_vioris.py --gmail                # start the real Gmail connector on 8445
+python run_vioris.py --calendar             # start the real read-only Calendar connector on 8447
 python run_vioris.py --whatsapp             # start the real WhatsApp Web connector on 8446
 ```
 
@@ -44,6 +45,7 @@ Copy `.env.example` to `.env` if you prefer file-based local config; the launche
 | Memory | 8441 | local memory store |
 | Computer agent | 8430 | screen mirror and remote input (optional) |
 | Gmail connector | 8445 | real Gmail account, read-only by default (`--gmail`) |
+| Calendar connector | 8447 | real Google Calendar, read-only (`--calendar`) |
 | WhatsApp connector | 8446 | real WhatsApp Web browser session (`--whatsapp`) |
 | Demo connectors | 8460 | sample read payloads; writes refuse honestly |
 
@@ -75,6 +77,31 @@ Gmail stays in honest demo mode until you opt in. To use your own account:
 
 Reads are Observe-tier and never prompt for approval. Sending or reacting is a separate opt-in: `POST /v1/gmail/connect/start` with `{"include_write": true}` requests `gmail.modify` and `gmail.send`, and those tools still stop at the approval ledger before touching your mailbox.
 
+### Connect real Google Calendar
+
+Calendar is also honest demo mode until you opt in. It is **read-only by construction**: the connector requests only `calendar.readonly`, registers only `calendar.read_upcoming` / `calendar.digest_status`, and has no write endpoints.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable the **Google Calendar API** for your project.
+2. On the same OAuth consent screen, add the `https://www.googleapis.com/auth/calendar.readonly` scope.
+3. On the OAuth client ID (Web application), add this authorized redirect URI: `http://127.0.0.1:8447/oauth/authorized`.
+4. Set the credentials locally — never paste them into chat or commit them. Either use environment variables:
+
+   ```powershell
+   $env:VIORIS_CALENDAR_CLIENT_ID = "your-client-id"
+   $env:VIORIS_CALENDAR_CLIENT_SECRET = "your-client-secret"
+   python run_vioris.py --no-build --calendar
+   ```
+
+   Or write a gitignored `vioris_data/calendar_credentials.json`:
+
+   ```json
+   { "client_id": "your-client-id", "client_secret": "your-client-secret" }
+   ```
+
+   and run `python run_vioris.py --no-build --calendar`.
+5. Call `POST http://127.0.0.1:8447/connect/start` (or `POST /v1/calendar/connect/start` from a paired device), then open the returned `authorize_url` in your browser. Google redirects back to the local callback, which stores the token only in the encrypted vault and shows a safe summary.
+6. Confirm `GET /v1/calendar/accounts` and `GET /v1/calendar/digest`. The Connections screen shows Calendar as **live** rather than sample data, and `calendar.read_upcoming` reads your real upcoming events through the same approval-free Observe path.
+
 ### Connect real WhatsApp Web
 
 WhatsApp uses a local Chromium profile, not cloud credentials. One-time setup:
@@ -94,7 +121,7 @@ For phone access, put the laptop and the phone on a [Tailscale](https://tailscal
 
 What is deliberately simulated:
 
-- **Connectors are honest demo mode by default.** Gmail, WhatsApp, Calendar, Contacts, Notes, Files, Bookmarks, History, Telephony, Reservations, and Smart Home return sample *reads* with a `demo: true` marker until real credentials are configured. Every *write* — send a message, create a reservation, start a call, control a device — is refused by the sample service and reported as failed in the audit chain. Nothing claims to have been sent when it was not. Real Gmail is available with `--gmail` and OAuth client credentials: reads are Observe-tier and stay read-only by default. Real Gmail writes are opt-in: `POST /connect/start` with `{"include_write": true}` requests `gmail.modify` and `gmail.send`, and only the separate write connector uses them. Real WhatsApp Web is available with `--whatsapp` and a local Playwright profile: digest reads are Observe-tier, and sends are Execute-tier with an approval-ledger check.
+- **Connectors are honest demo mode by default.** Gmail, WhatsApp, Calendar, Contacts, Notes, Files, Bookmarks, History, Telephony, Reservations, and Smart Home return sample *reads* with a `demo: true` marker until real credentials are configured. Every *write* — send a message, create a reservation, start a call, control a device — is refused by the sample service and reported as failed in the audit chain. Nothing claims to have been sent when it was not. Real Gmail is available with `--gmail` and OAuth client credentials: reads are Observe-tier and stay read-only by default. Real Gmail writes are opt-in: `POST /connect/start` with `{"include_write": true}` requests `gmail.modify` and `gmail.send`, and only the separate write connector uses them. Real Google Calendar is available with `--calendar` and OAuth client credentials: it is scoped to `calendar.readonly` and has no write tools or endpoints. Real WhatsApp Web is available with `--whatsapp` and a local Playwright profile: digest reads are Observe-tier, and sends are Execute-tier with an approval-ledger check.
 - **Proactive calls are data-driven.** The spoken digest is composed from whatever the connected connectors return, using the dialogue layer's decomposer/composer. The scripted driving scenario is an explicit demo (`{"force": true, "demo": true}` on `/v1/call/trigger`); scheduled production calls never use it, and demo contacts are not seeded by default. You can add your own triggers in the Call screen — a daily time or a task-completion substring. They persist locally in `vioris_data/call_triggers.json`, are checked every 60 seconds, and open the same in-app call session (not a phone call). A failed call is not marked fired, so it retries on the next check.
 - **Critical is locked by default.** Critical steps require `--critical-pin`, an HMAC second factor, and a five-second cooldown before the decision is accepted. A fresh voiceprint can replace the PIN as the second factor, but only when explicitly enabled: start with `VIORIS_VOICEPRINT_ENABLED=1` (and optional `VIORIS_VOICEPRINT_ENCODER`, `VIORIS_VOICEPRINT_FILE`, `VIORIS_VOICEPRINT_THRESHOLD`), enroll once via `POST /v1/voiceprint/enroll` with base64 PCM16 segments, and confirm a Critical action in a voiceprint-verified call with the distinct phrase "confirm critical". A bare "yes" is never enough; the proof is approval-scoped, expires, and is re-verified by the task runner. The `fake` encoder is for local dev only — it is energy-based, not speaker-aware.
 - **The computer agent is local-only.** Screen mirroring and remote input work over loopback/Tailscale; they are not exposed publicly.

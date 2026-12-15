@@ -13,15 +13,18 @@ Run:
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from html import escape
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from packages.shared.data_dir import data_dir
+from packages.shared.oauth_credentials import resolve_oauth_credentials
 from packages.shared.permission_engine import (
     PermissionEngine,
     UnknownToolError,
@@ -41,6 +44,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Vioris Calendar Connector", version="0.1.0", lifespan=lifespan)
 
+
+def _data_dir() -> Path:
+    """Resolve the shared data dir, accepting the historical VIORUS_ spelling."""
+    return data_dir()
+
+
+def _credentials() -> tuple[str, str]:
+    """Resolve Google OAuth client credentials (env wins, gitignored file fallback).
+
+    Values never enter logs or responses."""
+    return resolve_oauth_credentials("calendar", _data_dir())
+
+
 _vault: TokenVault | None = None
 _connector: CalendarConnector | None = None
 _pending: dict[str, str] = {}
@@ -49,7 +65,7 @@ _pending: dict[str, str] = {}
 def get_vault() -> TokenVault:
     global _vault
     if _vault is None:
-        base = data_dir()
+        base = _data_dir()
         _vault = TokenVault(base / "tokens.db", key_file=base / "token.key")
     return _vault
 
@@ -57,8 +73,11 @@ def get_vault() -> TokenVault:
 def get_connector() -> CalendarConnector:
     global _connector
     if _connector is None:
-        client_id = os.getenv("VIORUS_CALENDAR_CLIENT_ID", "")
-        client_secret = os.getenv("VIORUS_CALENDAR_CLIENT_SECRET", "")
+        client_id, client_secret = _credentials()
+        if not client_id or not client_secret:
+            raise HTTPException(
+                status_code=503, detail="Calendar OAuth credentials are not configured"
+            )
         transport = HttpxCalendarTransport(client_id, client_secret)
         _connector = CalendarConnector(get_vault(), transport=transport)
     return _connector
@@ -99,7 +118,7 @@ def connect_start(req: ConnectStartRequest) -> dict:
     state = secrets.token_urlsafe(16)
     _pending[state] = req.redirect_uri
     url = get_connector().authorize_uri(state, req.redirect_uri)
-    return {"state": state, "authorize_url": url}
+    return {"state": state, "authorize_url": url, "scopes": "read"}
 
 
 @app.post("/connect/complete")
@@ -114,6 +133,54 @@ def connect_complete(state: str, code: str, redirect_uri: str | None = None) -> 
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except RateLimitError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
+
+
+@app.get("/oauth/authorized", response_class=HTMLResponse)
+def oauth_authorized(
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> HTMLResponse:
+    """Google redirects here after consent.
+
+    The authorization code is a single-use credential for the local vault, so
+    this page finishes the exchange immediately and shows only a safe summary —
+    never the code, token, or secret. Anything unexpected is reported honestly.
+    """
+    if error:
+        detail = escape(error)
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'><title>Vioris — Calendar</title>"
+            "<body><h2>Calendar was not connected</h2>"
+            f"<p>Google reported: {detail}</p>"
+            "<p>You can close this tab and try again.</p></body>"
+        )
+    if not code or not state:
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'><title>Vioris — Calendar</title>"
+            "<body><h2>Calendar was not connected</h2>"
+            "<p>Missing code or state in the OAuth callback.</p></body>",
+            status_code=400,
+        )
+    try:
+        summary = connect_complete(state=state, code=code)
+    except HTTPException as exc:
+        detail = escape(str(exc.detail))
+        return HTMLResponse(
+            "<!doctype html><meta charset='utf-8'><title>Vioris — Calendar</title>"
+            "<body><h2>Calendar was not connected</h2>"
+            f"<p>{detail}</p></body>",
+            status_code=exc.status_code,
+        )
+    account = escape(str(summary.get("account", "Calendar")))
+    scopes = escape(", ".join(summary.get("scopes", [])))
+    return HTMLResponse(
+        "<!doctype html><meta charset='utf-8'><title>Vioris — Calendar connected</title>"
+        "<body><h2>Calendar connected</h2>"
+        f"<p>Account: {account}</p><p>Scopes: {scopes}</p>"
+        "<p>This connection is read-only. Tokens are stored only in Vioris's "
+        "local encrypted vault. You can close this tab.</p></body>"
+    )
 
 
 @app.get("/digest")

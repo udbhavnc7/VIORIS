@@ -80,6 +80,9 @@ GMAIL_CONNECTOR_URL = os.getenv("VIORUS_GMAIL_URL") or os.getenv(
 WHATSAPP_CONNECTOR_URL = os.getenv("VIORUS_WHATSAPP_URL") or os.getenv(
     "VIORIS_WHATSAPP_URL", "http://127.0.0.1:8446"
 )
+CALENDAR_CONNECTOR_URL = os.getenv("VIORUS_CALENDAR_URL") or os.getenv(
+    "VIORIS_CALENDAR_URL", "http://127.0.0.1:8447"
+)
 GATEWAY_HOST = os.getenv("VIORIS_API_HOST", "0.0.0.0")
 GATEWAY_PORT = int(os.getenv("VIORIS_API_PORT", "8420"))
 
@@ -2026,6 +2029,97 @@ async def v1_gmail_disconnect(
     }
 
 
+# ─── Calendar connector (real account, read-only) ───────────────────────────
+
+
+class CalendarConnectStart(BaseModel):
+    redirect_uri: str | None = None
+
+
+async def _calendar_request(
+    method: str,
+    path: str,
+    *,
+    params: dict | None = None,
+    body: dict | None = None,
+) -> dict:
+    """Proxy to the local read-only Calendar connector. Tokens stay in the
+    connector's encrypted vault and the permission registry remains the gate."""
+    url = f"{CALENDAR_CONNECTOR_URL.rstrip('/')}{path}"
+    try:
+        resp = await _client().request(
+            method, url, params=params, json=body, timeout=20.0
+        )
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=503, detail=f"Calendar connector unreachable: {exc}") from exc
+    try:
+        payload = resp.json()
+    except Exception:
+        payload = {"detail": resp.text}
+    if resp.status_code >= 400:
+        detail = payload.get("detail") if isinstance(payload, dict) else str(payload)
+        raise HTTPException(status_code=resp.status_code, detail=detail)
+    return payload
+
+
+@app.post("/v1/calendar/connect/start")
+async def v1_calendar_connect_start(
+    req: CalendarConnectStart, device: Device = Depends(_require_device)
+) -> dict:
+    body: dict = {}
+    if req.redirect_uri:
+        body["redirect_uri"] = req.redirect_uri
+    return {"device": device.device_id, **await _calendar_request("POST", "/connect/start", body=body)}
+
+
+@app.post("/v1/calendar/connect/complete")
+async def v1_calendar_connect_complete(
+    state: str,
+    code: str,
+    redirect_uri: str | None = None,
+    device: Device = Depends(_require_device),
+) -> dict:
+    params: dict = {"state": state, "code": code}
+    if redirect_uri:
+        params["redirect_uri"] = redirect_uri
+    return {
+        "device": device.device_id,
+        "result": await _calendar_request("POST", "/connect/complete", params=params),
+    }
+
+
+@app.get("/v1/calendar/accounts")
+async def v1_calendar_accounts(device: Device = Depends(_require_device)) -> dict:
+    accounts = await _calendar_request("GET", "/accounts")
+    return {"device": device.device_id, "accounts": accounts}
+
+
+@app.get("/v1/calendar/digest")
+async def v1_calendar_digest(
+    hours: int = Query(default=72, ge=1, le=720),
+    max_results: int = Query(default=10, ge=1, le=50),
+    account: str | None = None,
+    device: Device = Depends(_require_device),
+) -> dict:
+    params: dict = {"hours": hours, "max_results": max_results}
+    if account:
+        params["account"] = account
+    return {
+        "device": device.device_id,
+        "digest": await _calendar_request("GET", "/digest", params=params),
+    }
+
+
+@app.post("/v1/calendar/disconnect/{account}")
+async def v1_calendar_disconnect(
+    account: str, device: Device = Depends(_require_device)
+) -> dict:
+    return {
+        "device": device.device_id,
+        "result": await _calendar_request("POST", f"/disconnect/{account}"),
+    }
+
+
 # ─── WhatsApp connector (real browser session, read-only by default) ────────
 
 
@@ -2197,6 +2291,8 @@ async def v1_connections(device: Device = Depends(_require_device)) -> dict:
     live_local = set()
     if os.getenv("VIORIS_GMAIL_LIVE") == "1":
         live_local.add("gmail")
+    if os.getenv("VIORIS_CALENDAR_LIVE") == "1":
+        live_local.add("calendar")
     if os.getenv("VIORIS_WHATSAPP_LIVE") == "1":
         live_local.add("whatsapp")
 

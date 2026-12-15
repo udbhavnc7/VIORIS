@@ -10,6 +10,7 @@ Starts the services the interface actually talks to, in dependency order:
     browser agent    :8431   isolated URL reads (optional)
     documents agent  :8432   allow-listed file reads (optional)
     knowledge index  :8442   approved-doc search (optional)
+    calendar         :8447   real read-only Google Calendar (optional --calendar)
     API gateway      :8420   the only service the UI may reach
     UI host          :8425   React build served by a loopback Express proxy
 
@@ -23,12 +24,12 @@ Usage:
     python run_vioris.py --no-demo       # no sample connectors
     python run_vioris.py --no-agent      # skip local agents (screen mirroring, browser, files, knowledge)
     python run_vioris.py --no-ui         # backend only
+    python run_vioris.py --calendar      # opt in to the real read-only Google Calendar connector
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import signal
@@ -42,6 +43,8 @@ import urllib.request
 import webbrowser
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from packages.shared.oauth_credentials import resolve_oauth_credentials
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "apps" / "web"
@@ -250,28 +253,49 @@ def build_ui(env: dict[str, str], force: bool) -> bool:
 
 
 def gmail_credentials() -> tuple[str, str]:
-    """Resolve Gmail OAuth credentials without ever printing them.
+    """Resolve Gmail OAuth client credentials (env wins, gitignored file fallback)."""
+    return resolve_oauth_credentials("gmail", DATA)
 
-    Environment variables win; a gitignored local JSON file is the chat-safe
-    alternative. Corrupt/unreadable files fail closed with empty values.
-    """
-    client_id = os.getenv("VIORIS_GMAIL_CLIENT_ID") or os.getenv(
-        "VIORUS_GMAIL_CLIENT_ID", ""
-    )
-    client_secret = os.getenv("VIORIS_GMAIL_CLIENT_SECRET") or os.getenv(
-        "VIORUS_GMAIL_CLIENT_SECRET", ""
-    )
-    if client_id and client_secret:
-        return client_id, client_secret
-    cred_file = DATA / "gmail_credentials.json"
-    if cred_file.exists():
-        try:
-            data = json.loads(cred_file.read_text("utf-8"))
-            client_id = client_id or str(data.get("client_id", ""))
-            client_secret = client_secret or str(data.get("client_secret", ""))
-        except (OSError, ValueError):
-            pass
-    return client_id, client_secret
+
+def calendar_credentials() -> tuple[str, str]:
+    """Resolve Calendar OAuth client credentials (env wins, gitignored file fallback)."""
+    return resolve_oauth_credentials("calendar", DATA)
+
+
+def connector_services(
+    *, gmail: bool = False, whatsapp: bool = False, calendar: bool = False
+) -> list[Service]:
+    """The optional real-account connectors, each started only when opted in."""
+    services: list[Service] = []
+    if gmail:
+        services.append(
+            Service(
+                "gmail", "Gmail connector", 8445, "integrations.gmail.api:app", "/health", "green"
+            )
+        )
+    if calendar:
+        services.append(
+            Service(
+                "calendar",
+                "Calendar connector",
+                8447,
+                "integrations.calendar.api:app",
+                "/health",
+                "green",
+            )
+        )
+    if whatsapp:
+        services.append(
+            Service(
+                "whatsapp",
+                "WhatsApp connector",
+                8446,
+                "integrations.whatsapp.api:app",
+                "/health",
+                "green",
+            )
+        )
+    return services
 
 
 def stop_all(services: list[Service]) -> None:
@@ -301,6 +325,11 @@ def main() -> int:
         "--gmail",
         action="store_true",
         help="start the real Gmail connector on 8445 (requires OAuth client credentials)",
+    )
+    parser.add_argument(
+        "--calendar",
+        action="store_true",
+        help="start the real Google Calendar connector on 8447 (requires OAuth client credentials)",
     )
     parser.add_argument(
         "--whatsapp",
@@ -365,6 +394,19 @@ def main() -> int:
         env["VIORUS_GMAIL_URL"] = "http://127.0.0.1:8445"
         env["VIORIS_GMAIL_LIVE"] = "1"
 
+    if args.calendar:
+        client_id, client_secret = calendar_credentials()
+        if not client_id or not client_secret:
+            print(
+                "  --calendar needs Google OAuth credentials. Set "
+                "VIORIS_CALENDAR_CLIENT_ID / VIORIS_CALENDAR_CLIENT_SECRET, or write "
+                f"{DATA / 'calendar_credentials.json'} with client_id and client_secret."
+            )
+            return 1
+        # Override the demo URL: Calendar now talks to its real read-only connector.
+        env["VIORUS_CALENDAR_URL"] = "http://127.0.0.1:8447"
+        env["VIORIS_CALENDAR_LIVE"] = "1"
+
     if args.whatsapp:
         # Override the demo URL: WhatsApp now talks to its real browser-session
         # connector. Linking is user-driven (QR scan); reads stay Observe-tier.
@@ -385,23 +427,9 @@ def main() -> int:
         Service("memory", "Memory", 8441, "services.memory_service.app.api:app", "/memory", "violet"),
         Service("runner", "Task runner", 8421, "services.task_runner.app.api:app", "/tasks", "green"),
     ]
-    if args.gmail:
-        services.append(
-            Service(
-                "gmail", "Gmail connector", 8445, "integrations.gmail.api:app", "/health", "green"
-            )
-        )
-    if args.whatsapp:
-        services.append(
-            Service(
-                "whatsapp",
-                "WhatsApp connector",
-                8446,
-                "integrations.whatsapp.api:app",
-                "/health",
-                "green",
-            )
-        )
+    services.extend(
+        connector_services(gmail=args.gmail, whatsapp=args.whatsapp, calendar=args.calendar)
+    )
     if not args.no_agent:
         services.extend(local_agent_services(include_computer=True))
     services.append(
@@ -504,6 +532,11 @@ def main() -> int:
             print(
                 "    Gmail       "
                 + color("green", "live connector on 8445 (read-only unless write scopes are opted in)")
+            )
+        if args.calendar:
+            print(
+                "    Calendar    "
+                + color("green", "live connector on 8447 (read-only calendar scope)")
             )
         if args.whatsapp:
             print(
