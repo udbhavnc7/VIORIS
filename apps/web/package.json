@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "server": "node server/index.mjs",
-    "test": "node --test server"
+    "test": "node --test server/proxy.test.mjs"
   },
   "dependencies": {
     "@designcodeio/threeui": "1.2.0",
